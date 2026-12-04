@@ -1,6 +1,6 @@
 {
-  "name": "Mehfil Personal Music",
-  "short_name": "Mehfil",
+  "name": "Play Music",
+  "short_name": "Play Music",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#101412",

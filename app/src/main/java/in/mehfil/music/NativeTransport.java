@@ -1,0 +1,53 @@
+package in.mehfil.music;
+import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.webkit.*;
+import org.json.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** A message port handed only to our own HTTPS main document; no global JS interface. */
+public final class NativeTransport {
+    private static final String ORIGIN="https://appassets.androidplatform.net";
+    private final Activity activity;private final WebView web;
+    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private final Map<String,FileOutputStream> imports=new HashMap<>();
+    private final Map<String,Long> lengths=new HashMap<>();
+    private WebMessagePort port;private boolean closed;
+    public NativeTransport(Activity activity,WebView web){this.activity=activity;this.web=web;}
+    public void connect(){if(closed||web.getUrl()==null||!web.getUrl().startsWith(ORIGIN+"/"))return;
+        if(port!=null)port.close();WebMessagePort[] pair=web.createWebMessageChannel();port=pair[0];
+        port.setWebMessageCallback(new WebMessagePort.WebMessageCallback(){@Override public void onMessage(WebMessagePort source,WebMessage message){try{String raw=message.getData();if(raw==null||raw.length()>2*1024*1024)throw new Exception();JSONObject request=new JSONObject(raw);String id=request.getString("id"),op=request.getString("op");JSONObject data=request.optJSONObject("data");if(data==null)data=new JSONObject();if(!id.matches("[0-9]{1,12}"))return;handle(source,id,op,data);}catch(Exception ignored){}}});
+        web.postWebMessage(new WebMessage("play-music-native-v1",new WebMessagePort[]{pair[1]}),Uri.parse(ORIGIN));
+    }
+    private void handle(WebMessagePort source,String id,String op,JSONObject data){try{
+        if("state".equals(op)){reply(source,id,PlaybackService.state(activity),null);return;}
+        if("play".equals(op)){PlaybackService.validTrack(data.getJSONObject("track"));
+            if(Build.VERSION.SDK_INT>=33&&activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!activity.getPreferences(0).getBoolean("notificationAsked",false)){activity.getPreferences(0).edit().putBoolean("notificationAsked",true).apply();activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},80);}
+            PlaybackService.play(activity,data);reply(source,id,new JSONObject().put("accepted",true),null);return;
+        }
+        if(Arrays.asList("pause","resume","toggle","next","previous","seek","stop","settings","queue","save").contains(op)){PlaybackService.command(op,data);reply(source,id,new JSONObject().put("accepted",true),null);return;}
+        if(op.startsWith("file.")){final JSONObject input=data;io.execute(()->fileOperation(source,id,op,input));return;}
+        throw new IOException("Unknown player command");
+    }catch(Exception e){reply(source,id,null,e.getMessage()==null?"Player command failed":e.getMessage());}}
+    private File directory(){File dir=new File(activity.getFilesDir(),"music");dir.mkdirs();return dir;}
+    private void fileOperation(WebMessagePort source,String request,String op,JSONObject data){try{
+        String id=data.optString("id");if(!id.matches("[A-Za-z0-9_-]{1,100}"))throw new IOException("Invalid local file ID");File file=new File(directory(),id+".audio"),temporary=new File(directory(),id+".tmp");JSONObject result=new JSONObject();
+        switch(op){
+            case "file.exists":result.put("exists",file.isFile());break;
+            case "file.begin":if(imports.containsKey(id))imports.remove(id).close();imports.put(id,new FileOutputStream(temporary));lengths.put(id,0L);break;
+            case "file.chunk":String chunk=data.optString("base64");if(chunk.length()>100000||!imports.containsKey(id))throw new IOException("Invalid audio transfer");byte[] bytes=android.util.Base64.decode(chunk,android.util.Base64.DEFAULT);long size=lengths.get(id)+bytes.length;if(size>100L*1024*1024)throw new IOException("Audio file exceeds 100 MB");imports.get(id).write(bytes);lengths.put(id,size);break;
+            case "file.end":FileOutputStream out=imports.remove(id);if(out==null)throw new IOException("Audio transfer not started");out.close();long actual=lengths.remove(id);if(actual<=0||actual!=data.optLong("size")||!temporary.renameTo(file)){temporary.delete();throw new IOException("Audio copy incomplete. Please try again.");}break;
+            case "file.abort":if(imports.containsKey(id))imports.remove(id).close();lengths.remove(id);temporary.delete();break;
+            case "file.remove":if(file.exists()&&!file.delete())throw new IOException("Could not remove the native audio copy");break;
+            default:throw new IOException("Unknown file operation");
+        }
+        reply(source,request,result,null);
+    }catch(Exception e){reply(source,request,null,e.getMessage()==null?"Could not copy local audio":e.getMessage());}}
+    private void reply(WebMessagePort source,String id,JSONObject result,String error){activity.runOnUiThread(()->{if(closed)return;try{JSONObject response=new JSONObject().put("id",id);if(error==null)response.put("result",result==null?new JSONObject():result);else response.put("error",error);source.postMessage(new WebMessage(response.toString()));}catch(Exception ignored){}});}
+    public void close(){closed=true;if(port!=null)port.close();io.execute(()->{for(FileOutputStream out:imports.values())try{out.close();}catch(Exception ignored){}imports.clear();lengths.clear();});io.shutdown();}
+}

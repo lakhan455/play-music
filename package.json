@@ -1,0 +1,1 @@
+{"name":"play-music-android","private":true,"type":"module","scripts":{"dev":"node scripts/preview.mjs","test":"node --test tests/*.test.mjs"}}

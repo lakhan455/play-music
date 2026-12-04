@@ -1,0 +1,2 @@
+export function resumePosition(position,duration){const p=Number(position),d=Number(duration);if(!Number.isFinite(p)||p<0)return 0;if(Number.isFinite(d)&&d>0&&p>=d-1)return 0;return Math.min(p,86400);}
+export function restoreSession(raw){try{const s=typeof raw==='string'?JSON.parse(raw):raw;const t=s?.track;if(!t||!['saavn','preview','local'].includes(t.source)||typeof t.id!=='string'||!t.id||typeof t.title!=='string')return null;return{track:t,position:resumePosition(s.position,s.duration),duration:Number.isFinite(s.duration)?Math.max(0,s.duration):0};}catch{return null;}}

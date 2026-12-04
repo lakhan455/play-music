@@ -1,0 +1,2 @@
+import in.mehfil.music.PlaybackOrder;import java.util.Random;
+public class PlaybackOrderCheck{public static void main(String[]args){if(PlaybackOrder.next(0,0,false,new Random())!=-1||PlaybackOrder.next(3,0,false,new Random())!=1||PlaybackOrder.next(3,2,false,new Random())!=-1||PlaybackOrder.next(1,0,true,new Random())!=-1)throw new AssertionError("Order boundaries");Random r=new Random(12);for(int i=0;i<100;i++)if(PlaybackOrder.next(5,2,true,r)==2)throw new AssertionError("Shuffle repeated current");System.out.println("Playback order boundaries and shuffle checks passed");}}

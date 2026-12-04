@@ -21,6 +21,7 @@ public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://" + HOST;
     private static final int PICK_AUDIO = 31, SAVE_BACKUP = 32;
     private WebView web;
+    private NativeTransport transport;
     private ValueCallback<Uri[]> fileCallback;
     private String backupText;
 
@@ -48,7 +49,9 @@ public final class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportMultipleWindows(false);
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
+        transport=new NativeTransport(this,web);
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView v,String url){if(url.startsWith(ORIGIN+"/"))transport.connect();}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){
                 Uri uri=request.getUrl();
                 if(!HOST.equals(uri.getHost())||!"https".equals(uri.getScheme())) return null;
@@ -101,7 +104,8 @@ public final class MainActivity extends Activity {
     }
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     @Override public void onBackPressed(){web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}return false;})()",closed->{if(!"true".equals(closed)){if(web.canGoBack())web.goBack();else super.onBackPressed();}});}
-    @Override protected void onDestroy(){if(fileCallback!=null)fileCallback.onReceiveValue(null);web.destroy();super.onDestroy();}
+    @Override protected void onStop(){PlaybackService.command("save",new JSONObject());super.onStop();}
+    @Override protected void onDestroy(){if(transport!=null)transport.close();if(fileCallback!=null)fileCallback.onReceiveValue(null);web.destroy();super.onDestroy();}
     private static WebResourceResponse reply(int status,String body){Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("X-Content-Type-Options","nosniff");return new WebResourceResponse("application/json","UTF-8",status,status==200?"OK":"Request unavailable",headers,new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));}
     private static JSONObject getJson(String endpoint)throws Exception{
         URL url=new URL(endpoint);String host=url.getHost();
@@ -121,6 +125,11 @@ public final class MainActivity extends Activity {
             JSONObject response=getJson("https://itunes.apple.com/search?entity=song&country=IN&limit=24&term="+encoded);JSONArray list=response.getJSONArray("results");for(int i=0;i<list.length();i++){JSONObject s=list.getJSONObject(i);String preview=safeUrl(s.optString("previewUrl"));if(preview.isEmpty())continue;JSONObject t=new JSONObject();t.put("id",s.optString("trackId"));t.put("title",s.optString("trackName"));t.put("artist",s.optString("artistName"));t.put("album",s.optString("collectionName"));t.put("source","preview");t.put("preview",preview);t.put("duration",30);t.put("image",safeUrl(s.optString("artworkUrl100")));songs.put(t);}result.put("source","Apple previews · approximately 30 seconds, not full tracks");result.put("fallback",true);
         }
         result.put("tracks",songs);return reply(200,result.toString());
+    }
+    public static String resolveAudio(JSONObject track)throws Exception{
+        if("preview".equals(track.optString("source"))){String u=safeUrl(track.optString("preview"));String host=new URI(u).getHost();if(host==null||!(host.equals("itunes.apple.com")||host.endsWith(".itunes.apple.com")||host.endsWith(".mzstatic.com")))throw new IOException("Invalid preview host");return u;}
+        String id=track.optString("id");if(!id.matches("[\\w-]{1,50}"))throw new IOException("Invalid catalog song ID");
+        JSONObject response=getJson("https://saavn.sumit.co/api/songs/"+id);JSONArray streams=response.getJSONArray("data").getJSONObject(0).getJSONArray("downloadUrl");String selected="";int best=-1;for(int i=0;i<streams.length();i++){JSONObject entry=streams.getJSONObject(i);String u=safeUrl(entry.optString("url"));String host;try{host=new URI(u).getHost();}catch(Exception ignored){continue;}if(host==null||!(host.equals("saavncdn.com")||host.endsWith(".saavncdn.com")))continue;int score=0;try{score=Integer.parseInt(entry.optString("quality").replaceAll("[^0-9]",""));}catch(Exception ignored){}if(score>best){best=score;selected=u;}}if(selected.isEmpty())throw new IOException("This song is currently unavailable. Try another song.");return selected;
     }
     private static WebResourceResponse stream(String id)throws Exception{
         if(id==null||!id.matches("[\\w-]{1,50}"))return reply(400,"{\"error\":\"Invalid song ID.\"}");
