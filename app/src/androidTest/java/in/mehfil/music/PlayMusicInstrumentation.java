@@ -29,7 +29,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
     private void playlistUI(JSONObject track)throws Exception{
         WebView w=web(activity.findViewById(android.R.id.content));check(w!=null,"No player WebView");
         awaitUI(w,"!!document.querySelector('#nowLike') && !document.querySelector('#nowLike').disabled && document.querySelector('[data-view=favourites]').onclick!==null");
-        js(w,"if(document.querySelector('#nowLike').textContent!=='♥')document.querySelector('#nowLike').click();true");
+        js(w,"if(document.querySelector('#nowLike').getAttribute('aria-pressed')!=='true')document.querySelector('#nowLike').click();true");
         awaitUI(w,"JSON.parse(localStorage.getItem('mehfil-favourites')||'[]').some(t=>t.id==='instrumentation-tone')");
         reloadUI(w);
         js(w,"document.querySelector('[data-view=favourites]').click();true");
