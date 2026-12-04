@@ -17,6 +17,9 @@ public final class PlayMusicInstrumentation extends Instrumentation {
     private JSONObject state(){return PlaybackService.state(getTargetContext());}
     private void awaitPlaying()throws Exception{long until=System.currentTimeMillis()+15000;while(System.currentTimeMillis()<until){if(state().optBoolean("playing"))return;Thread.sleep(200);}throw new AssertionError("Native playback did not start: "+state());}
     private void waitPaused()throws Exception{long until=System.currentTimeMillis()+5000;while(System.currentTimeMillis()<until){if(!state().optBoolean("playing"))return;Thread.sleep(100);}throw new AssertionError("Pause action did not stop audio");}
+    private android.service.notification.StatusBarNotification mediaNotification(NotificationManager manager)throws Exception{
+        long until=System.currentTimeMillis()+15000;while(System.currentTimeMillis()<until){for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications()){Notification value=n.getNotification();if(value.actions!=null&&value.actions.length>=3&&value.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)!=null)return n;}Thread.sleep(200);}throw new AssertionError("Media notification did not become visible: "+state());
+    }
     private void wav(File f)throws Exception{try(DataOutputStream out=new DataOutputStream(new FileOutputStream(f))){int bytes=8000*2*75;out.writeBytes("RIFF");le(out,36+bytes);out.writeBytes("WAVEfmt ");le(out,16);out.writeShort(Short.reverseBytes((short)1));out.writeShort(Short.reverseBytes((short)1));le(out,8000);le(out,16000);out.writeShort(Short.reverseBytes((short)2));out.writeShort(Short.reverseBytes((short)16));out.writeBytes("data");le(out,bytes);byte[] block=new byte[8000];while(bytes>0){int n=Math.min(bytes,block.length);out.write(block,0,n);bytes-=n;}}}
     private void le(DataOutputStream out,int value)throws Exception{out.writeInt(Integer.reverseBytes(value));}
     private WebView web(View v){if(v instanceof WebView)return (WebView)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WebView found=web(g.getChildAt(i));if(found!=null)return found;}}return null;}
@@ -90,12 +93,12 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         JSONObject track=new JSONObject().put("source","local").put("id","instrumentation-tone").put("title","Background playback test").put("artist","Play Music device check").put("duration",75);
         JSONObject data=new JSONObject().put("track",track).put("list",new JSONArray().put(track)).put("queue",new JSONArray()).put("position",5000);
         runOnMainSync(()->PlaybackService.play(context,data));awaitPlaying();Thread.sleep(1500);
-        NotificationManager manager=context.getSystemService(NotificationManager.class);check(manager.getActiveNotifications().length>0,"No media notification");
+        NotificationManager manager=context.getSystemService(NotificationManager.class);mediaNotification(manager);
         PlaybackService.command("seek",new JSONObject().put("position",35000));long seekUntil=System.currentTimeMillis()+15000;while(state().optLong("position")<35000&&System.currentTimeMillis()<seekUntil)Thread.sleep(200);check(state().optLong("position")>=35000,"Could not play beyond 30 seconds: "+state());
-        check(manager.getActiveNotifications()[0].getNotification().extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)!=null,"Notification has no media session");
+        check(mediaNotification(manager).getNotification().extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)!=null,"Notification has no media session");
         long before=state().optLong("position");getUiAutomation().executeShellCommand("input keyevent 223").close();Thread.sleep(2500);check(state().optBoolean("playing"),"Screen off paused playback");check(state().optLong("position")>before+1000,"Position did not advance with screen off");
         runOnMainSync(()->activity.finish());Thread.sleep(1500);check(state().optBoolean("playing"),"Destroying Activity stopped playback");
-        android.service.notification.StatusBarNotification n=manager.getActiveNotifications()[0];check(n.getNotification().actions.length>=3,"Missing playback controls");n.getNotification().actions[1].actionIntent.send();waitPaused();
+        android.service.notification.StatusBarNotification n=mediaNotification(manager);check(n.getNotification().actions.length>=3,"Missing playback controls");n.getNotification().actions[1].actionIntent.send();waitPaused();
         long saved=state().optLong("position");check(saved>=35000,"Resume position not retained");
         PlaybackService.command("stop",new JSONObject());long until=System.currentTimeMillis()+5000;while(PlaybackService.instance!=null&&System.currentTimeMillis()<until)Thread.sleep(100);
         check(!state().optBoolean("active"),"Stopped service still active");check("instrumentation-tone".equals(state().getJSONObject("track").getString("id")),"Last song was forgotten");check(Math.abs(state().optLong("position")-saved)<1500,"Saved position changed after service stop");
@@ -105,5 +108,5 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         playlistUI(track);
         screenPreviews(track);
         result.putString("stream","PLAY_MUSIC_SMOKE_OK: focused search, pagination, persistent cache, removed YouTube, 17 screen captures, automatic player opening, custom playlist save/reload, playback beyond 30 seconds, media session, lock-screen progress, notification pause, Activity close and persisted resume verified.\n");finish(Activity.RESULT_OK,result);
-    }catch(Throwable e){result.putString("stream","PLAY_MUSIC_SMOKE_FAILED: "+e.toString()+"\n");finish(Activity.RESULT_CANCELED,result);}}
+    }catch(Throwable e){StringWriter detail=new StringWriter();e.printStackTrace(new PrintWriter(detail));result.putString("stream","PLAY_MUSIC_SMOKE_FAILED: "+detail.toString()+"\n");finish(Activity.RESULT_CANCELED,result);}}
 }
