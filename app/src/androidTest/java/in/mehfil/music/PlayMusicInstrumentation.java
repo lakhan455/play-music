@@ -47,7 +47,10 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         PlaybackService.command("pause",new JSONObject());
     }
     private void capture(String name)throws Exception{
-        waitForIdleSync();Thread.sleep(400);Bitmap image=getUiAutomation().takeScreenshot();check(image!=null,"Screenshot unavailable: "+name);
+        waitForIdleSync();WebView w=web(activity.findViewById(android.R.id.content));CountDownLatch drawn=new CountDownLatch(1);
+        runOnMainSync(()->w.postVisualStateCallback(System.nanoTime(),new WebView.VisualStateCallback(){@Override public void onComplete(long id){drawn.countDown();}}));
+        check(drawn.await(15,TimeUnit.SECONDS),"Renderer did not finish screen: "+name);runOnMainSync(()->w.invalidate());Thread.sleep(800);
+        Bitmap image=getUiAutomation().takeScreenshot();check(image!=null,"Screenshot unavailable: "+name);
         File dir=new File(getTargetContext().getFilesDir(),"previews");dir.mkdirs();try(FileOutputStream out=new FileOutputStream(new File(dir,name+".png"))){check(image.compress(Bitmap.CompressFormat.PNG,100,out),"Screenshot save failed");}finally{image.recycle();}
     }
     private void closeDialogs(WebView w)throws Exception{js(w,"document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.scrollTo(0,0);true");}
