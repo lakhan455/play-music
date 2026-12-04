@@ -28,7 +28,10 @@ jobs:
       - name: Install compile SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - name: Player regression checks
-        run: node --test tests/*.test.mjs
+        run: |
+          node --test tests/*.test.mjs
+          javac -d "$RUNNER_TEMP/sleep-check" app/src/main/java/in/mehfil/music/SleepTimer.java tests/SleepTimerCheck.java
+          java -cp "$RUNNER_TEMP/sleep-check" SleepTimerCheck
       - name: Build device test
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable emulator acceleration
