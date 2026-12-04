@@ -9,6 +9,7 @@ import android.media.session.*;
 import android.os.*;
 import org.json.*;
 import java.io.*;
+import java.net.*;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -20,6 +21,7 @@ public final class PlaybackService extends Service {
     private static final int NOTIFICATION=42;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private final ExecutorService artworkNetwork=Executors.newSingleThreadExecutor();
     private MediaPlayer player;
     private MediaSession session;
     private AudioManager audioManager;
@@ -83,14 +85,14 @@ public final class PlaybackService extends Service {
     }
     private void startTrack(JSONObject selected,long seek,boolean autoplay){
         track=selected;position=seek;duration=Math.max(0,selected.optLong("duration")*1000);error="";loading=true;playing=false;prepared=false;seeking=false;int token=++generation;
-        releasePlayer();updateSession();updateSnapshot();persist();notifyPlayer();
+        releasePlayer();artwork=BitmapFactory.decodeResource(getResources(),R.drawable.ic_launcher);loadArtwork(selected,token);updateSession();updateSnapshot();persist();notifyPlayer();
         network.execute(()->{try{
             String source=selected.optString("source"),url;
             if("local".equals(source)){File f=new File(new File(getFilesDir(),"music"),selected.getString("id")+".audio");if(!f.isFile())throw new IOException("Import this audio file again on this phone.");url=f.getAbsolutePath();}
             else url=MainActivity.resolveAudio(selected);
             main.post(()->{if(token!=generation)return;try{
                 player=new MediaPlayer();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());player.setWakeMode(getApplicationContext(),PowerManager.PARTIAL_WAKE_LOCK);
-                player.setOnPreparedListener(mp->{if(token!=generation||mp!=player)return;prepared=true;loading=false;duration=mp.getDuration();if(position>0){seeking=true;mp.seekTo(Math.min(position,Math.max(0,duration-100)),MediaPlayer.SEEK_CLOSEST);}if(autoplay)resume();else{updateSession();persist();notifyPlayer();}});
+                player.setOnPreparedListener(mp->{if(token!=generation||mp!=player)return;prepared=true;loading=false;duration=mp.getDuration();if("saavn".equals(selected.optString("source"))&&selected.optDouble("duration")>60&&duration<45000){fail("The source returned a short preview instead of the full song. Try another song or import your own audio.");return;}if(position>0){seeking=true;mp.seekTo(Math.min(position,Math.max(0,duration-100)),MediaPlayer.SEEK_CLOSEST);}if(autoplay)resume();else{updateSession();persist();notifyPlayer();}});
                 player.setOnSeekCompleteListener(mp->{if(token!=generation||mp!=player)return;seeking=false;position=mp.getCurrentPosition();updateSession();persist();});
                 player.setOnCompletionListener(mp->{if(token!=generation||mp!=player)return;position=duration;playing=false;if(repeat){position=0;mp.seekTo(0);resume();}else next(true);});
                 player.setOnErrorListener((mp,what,extra)->{if(token==generation)fail("Playback failed. Tap play to get a fresh stream.");return true;});
@@ -119,16 +121,36 @@ public final class PlaybackService extends Service {
     private void fail(String message){loading=false;playing=false;prepared=false;error=message;releasePlayer();audioManager.abandonAudioFocusRequest(focus);updateSession();persist();notifyPlayer();}
     private void releasePlayer(){if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}}
     private void applyVolume(float factor){if(player!=null)try{player.setVolume(volume*factor,volume*factor);}catch(Exception ignored){}}
+    /** Bound artwork work so an oversized image cannot exhaust service memory. */
+    private void loadArtwork(JSONObject selected,int token){artworkNetwork.execute(()->{
+        try{byte[] bytes=null;
+            if("local".equals(selected.optString("source"))){
+                MediaMetadataRetriever retriever=new MediaMetadataRetriever();
+                try{File file=new File(new File(getFilesDir(),"music"),selected.getString("id")+".audio");retriever.setDataSource(file.getAbsolutePath());bytes=retriever.getEmbeddedPicture();}finally{retriever.release();}
+            }else{
+                String image=selected.optString("image");if(image.isEmpty())return;
+                URL u=new URL(image);String host=u.getHost().toLowerCase(Locale.ROOT);
+                if(!"https".equals(u.getProtocol())||!(host.equals("saavncdn.com")||host.endsWith(".saavncdn.com")||host.endsWith(".mzstatic.com")))return;
+                HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setInstanceFollowRedirects(false);
+                try{if(c.getResponseCode()!=200)return;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] block=new byte[8192];int n;while((n=in.read(block))!=-1){if(out.size()+n>2*1024*1024)return;out.write(block,0,n);}bytes=out.toByteArray();}}finally{c.disconnect();}
+            }
+            if(bytes==null||bytes.length>2*1024*1024)return;
+            BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+            if(opts.outWidth<1||opts.outHeight<1)return;opts.inSampleSize=1;while(opts.outWidth/opts.inSampleSize>512||opts.outHeight/opts.inSampleSize>512)opts.inSampleSize*=2;
+            opts.inJustDecodeBounds=false;Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);if(bitmap==null)return;
+            main.post(()->{if(token!=generation){bitmap.recycle();return;}artwork=bitmap;updateSession();notifyPlayer();});
+        }catch(Exception ignored){/* The branded cover remains available when artwork is absent. */}
+    });}
     private void updateSession(){
         if(session==null)return;long actions=PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO|PlaybackState.ACTION_STOP;
         session.setPlaybackState(new PlaybackState.Builder().setActions(actions).setState(loading?PlaybackState.STATE_BUFFERING:playing?PlaybackState.STATE_PLAYING:PlaybackState.STATE_PAUSED,position,playing?1:0,SystemClock.elapsedRealtime()).build());
-        MediaMetadata.Builder m=new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,track==null?"Play Music":track.optString("title")).putString(MediaMetadata.METADATA_KEY_ARTIST,track==null?"":track.optString("artist")).putLong(MediaMetadata.METADATA_KEY_DURATION,duration);
-        if(artwork==null)artwork=BitmapFactory.decodeResource(getResources(),R.drawable.ic_launcher);if(artwork!=null)m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,artwork);session.setMetadata(m.build());
+        MediaMetadata.Builder m=new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,track==null?"Play Music":track.optString("title")).putString(MediaMetadata.METADATA_KEY_ARTIST,track==null?"":track.optString("artist")).putString(MediaMetadata.METADATA_KEY_ALBUM,track==null?"":track.optString("album")).putLong(MediaMetadata.METADATA_KEY_DURATION,duration);
+        if(artwork==null)artwork=BitmapFactory.decodeResource(getResources(),R.drawable.ic_launcher);if(artwork!=null)m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,artwork).putBitmap(MediaMetadata.METADATA_KEY_ART,artwork);session.setMetadata(m.build());
     }
     private PendingIntent action(String name,int request){return PendingIntent.getService(this,request,new Intent(this,PlaybackService.class).setAction(name),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
     private Notification notification(){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(track==null?"Play Music":track.optString("title")).setContentText(loading?"Loading your song…":track==null?"Your music, anywhere":track.optString("artist")).setContentIntent(open).setDeleteIntent(action("stop",4)).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_TRANSPORT).setOnlyAlertOnce(true).setOngoing(playing||loading).setShowWhen(false).setColor(0xffbce4b6)
+        Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(track==null?"Play Music":track.optString("title")).setContentText(loading?"Loading your song…":track==null?"Your music, anywhere":track.optString("artist")).setContentIntent(open).setDeleteIntent(action("stop",4)).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_TRANSPORT).setOnlyAlertOnce(true).setOngoing(playing||loading).setShowWhen(false).setColor(0xff42552c).setColorized(true)
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous,"Previous",action("previous",1)).build())
             .addAction(new Notification.Action.Builder(playing||loading?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing||loading?"Pause":"Play",action("toggle",2)).build())
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next,"Next",action("next",3)).build());
@@ -138,7 +160,7 @@ public final class PlaybackService extends Service {
     private void updateSnapshot(){try{if(player!=null&&prepared&&!seeking){position=player.getCurrentPosition();duration=player.getDuration();}JSONObject d=new JSONObject().put("active",true).put("playing",playing).put("loading",loading).put("position",position).put("duration",duration).put("queue",queue).put("list",order).put("shuffle",shuffle).put("repeat",repeat).put("playlistRun",playlistRun).put("volume",volume).put("error",error);if(track!=null)d.put("track",track);snapshot=d.toString();}catch(Exception ignored){}}
     private void persist(){updateSnapshot();if(track!=null)getSharedPreferences("play_music",0).edit().putString("session",snapshot).apply();lastSave=SystemClock.elapsedRealtime();}
     @Override public void onTaskRemoved(Intent root){persist();super.onTaskRemoved(root);}
-    @Override public void onDestroy(){persist();main.removeCallbacksAndMessages(null);++generation;releasePlayer();network.shutdownNow();if(audioManager!=null)audioManager.abandonAudioFocusRequest(focus);if(session!=null)session.release();try{unregisterReceiver(noisy);}catch(Exception ignored){}instance=null;super.onDestroy();}
+    @Override public void onDestroy(){persist();main.removeCallbacksAndMessages(null);++generation;releasePlayer();network.shutdownNow();artworkNetwork.shutdownNow();if(audioManager!=null)audioManager.abandonAudioFocusRequest(focus);if(session!=null)session.release();try{unregisterReceiver(noisy);}catch(Exception ignored){}instance=null;super.onDestroy();}
     @Override public IBinder onBind(Intent intent){return null;}
     private static int indexOf(JSONArray list,JSONObject t){for(int i=0;i<list.length();i++){JSONObject x=list.optJSONObject(i);if(x!=null&&x.optString("source").equals(t.optString("source"))&&x.optString("id").equals(t.optString("id")))return i;}return -1;}
     private static JSONArray validList(JSONArray input)throws Exception{JSONArray result=new JSONArray();if(input==null)return result;if(input.length()>1000)throw new IOException("Playback list too large");for(int i=0;i<input.length();i++)result.put(validTrack(input.getJSONObject(i)));return result;}
