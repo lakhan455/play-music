@@ -1,0 +1,44 @@
+name: Publish signed APK release
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'release/**'
+      - 'scripts/verify-release.py'
+      - '.github/workflows/publish-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish-signed-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android verification tools
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+      - name: Verify signed APK
+        run: |
+          sdkmanager 'build-tools;36.0.0'
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs release/Mehfil-Music.apk > "$RUNNER_TEMP/apk-certificate.txt"
+          python3 scripts/verify-release.py --certificate-file "$RUNNER_TEMP/apk-certificate.txt"
+      - name: Publish APK for direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MUSIC_TAG=$(python3 -c 'import json;print(json.load(open("release/metadata.json"))["tag"])')
+          if gh release view "$MUSIC_TAG" >/dev/null 2>&1; then
+            echo 'Release tag already exists. Bump the version to publish a different APK.'
+            exit 1
+          fi
+          gh release create "$MUSIC_TAG" release/Mehfil-Music.apk release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Mehfil Music $MUSIC_TAG" --notes-file release/notes.md --latest
+          echo '### Direct APK download' >> "$GITHUB_STEP_SUMMARY"
+          echo 'https://github.com/lakhan455/play-music/releases/latest/download/Mehfil-Music.apk' >> "$GITHUB_STEP_SUMMARY"

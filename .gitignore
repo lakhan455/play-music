@@ -7,3 +7,5 @@ local.properties
 .signing/
 *.apk
 *.idsig
+
+!release/Mehfil-Music.apk

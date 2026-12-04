@@ -1,5 +1,14 @@
 # Mehfil Music — Personal Android Player
 
+## Download for Android
+
+**[Download Mehfil Music APK directly](https://github.com/lakhan455/play-music/releases/latest/download/Mehfil-Music.apk)**
+
+[All releases](https://github.com/lakhan455/play-music/releases) · [App logo](branding/mehfil-icon-512.png)
+
+The direct APK does not require extracting a GitHub Actions ZIP. Open the downloaded APK on Android to install. Current release: v1.1.0 with the new Mehfil waveform/play logo.
+
+
 This is a real installable Android application, with its player bundled inside the APK. It does **not** open a private ChatGPT Site and does not require ChatGPT login. Android 8.0+ and an up-to-date Android System WebView are required.
 
 ## Features
@@ -13,7 +22,7 @@ This is a real installable Android application, with its player bundled inside t
 No “all songs”, permanent availability, background service, cloud sync, lock-screen reliability or 320 kbps guarantee is claimed. No source cookies or IP-block bypass is used. Unofficial providers can stop working. Keep your original audio files and collection backups: uninstalling or clearing app data removes local storage.
 
 ## Install the delivered APK
-Download `Mehfil-Music-v1.0.0.apk` on your Android phone. Open it and allow “Install unknown apps” for the browser/file manager if Android asks. Install, open Mehfil Music and search for a song. No ChatGPT account is needed. The supplied APK is signed for personal installation, not a Play Store upload.
+Download `Mehfil-Music.apk` on your Android phone. Open it and allow “Install unknown apps” for the browser/file manager if Android asks. Install, open Mehfil Music and search for a song. No ChatGPT account is needed. The supplied APK is signed for personal installation, not a Play Store upload.
 
 ## GitHub APK builds
 After uploading this folder to your own repository, open **Actions → Build Android APK**. A push to `main` or **Run workflow** creates an APK artifact. Download **Mehfil-Music-APK**, unzip it, and install the APK.
@@ -34,3 +43,6 @@ The script downloads Gradle 8.13 from its official distribution and checks its S
 
 ## Verification
 The delivered APK is compiled and its signature, manifest and bundled assets are checked. The web player was previously tested with a full song. Physical-phone/emulator installation has not been tested in this workspace; test search, playback, file import and backup on your phone before relying on it. Background playback is not guaranteed in this WebView version.
+
+## Publishing a direct APK release
+The Publish signed APK release workflow checks the prepared APK hash and signing certificate, then publishes release/Mehfil-Music.apk to GitHub Releases. The private signing key never enters the repository or workflow. To publish an update, build and sign locally using the original private key, update versionCode/versionName, replace release/Mehfil-Music.apk, metadata.json, SHA256SUMS.txt and notes.md, then push. This workflow publishes only this explicitly prepared APK; debug CI builds do not replace the release. The stable download URL always points to the latest non-prerelease. The original personal v1.0.0 and this release share a signing certificate. GitHub CI debug builds use another certificate.

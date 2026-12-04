@@ -2,6 +2,12 @@ name: Build Android APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'release/**'
+      - 'branding/**'
+      - 'README.md'
+      - '.github/workflows/publish-release.yml'
+      - 'scripts/verify-release.py'
   workflow_dispatch:
 permissions:
   contents: read
