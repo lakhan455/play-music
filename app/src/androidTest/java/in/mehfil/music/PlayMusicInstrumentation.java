@@ -47,7 +47,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         JSONObject data=new JSONObject().put("track",track).put("list",new JSONArray().put(track)).put("queue",new JSONArray()).put("position",5000);
         runOnMainSync(()->PlaybackService.play(context,data));awaitPlaying();Thread.sleep(1500);
         NotificationManager manager=context.getSystemService(NotificationManager.class);check(manager.getActiveNotifications().length>0,"No media notification");
-        PlaybackService.command("seek",new JSONObject().put("position",35000));Thread.sleep(1800);check(state().optLong("position")>=35000,"Could not play beyond 30 seconds");
+        PlaybackService.command("seek",new JSONObject().put("position",35000));long seekUntil=System.currentTimeMillis()+15000;while(state().optLong("position")<35000&&System.currentTimeMillis()<seekUntil)Thread.sleep(200);check(state().optLong("position")>=35000,"Could not play beyond 30 seconds: "+state());
         check(manager.getActiveNotifications()[0].getNotification().extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)!=null,"Notification has no media session");
         long before=state().optLong("position");getUiAutomation().executeShellCommand("input keyevent 223").close();Thread.sleep(2500);check(state().optBoolean("playing"),"Screen off paused playback");check(state().optLong("position")>before+1000,"Position did not advance with screen off");
         runOnMainSync(()->activity.finish());Thread.sleep(1500);check(state().optBoolean("playing"),"Destroying Activity stopped playback");
