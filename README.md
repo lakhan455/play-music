@@ -1,48 +1,39 @@
-# Mehfil Music — Personal Android Player
+# Play Music — personal Android player
 
-## Download for Android
+**[Download Play Music APK directly](https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk)**
 
-**[Download Mehfil Music APK directly](https://github.com/lakhan455/play-music/releases/latest/download/Mehfil-Music.apk)**
+[Releases](https://github.com/lakhan455/play-music/releases) · [Source](https://github.com/lakhan455/play-music) · [Music logo](branding/mehfil-icon-512.png)
 
-[All releases](https://github.com/lakhan455/play-music/releases) · [App logo](branding/mehfil-icon-512.png)
+## v1.2.0
+- Native background playback and Android media-session notification with play/pause, next/previous and seek.
+- Music continues when the screen is off/locked or the Activity is closed. Device power-off, Force stop and some manufacturer restrictions stop playback.
+- Reopening restores the last song and position; press Play to continue a saved paused session. If the service is still playing, the UI reconnects to its live position.
+- Mobile bottom navigation, compact mini-player, larger Now Playing panel, favourites, playlists, queue, shuffle/repeat and listening history.
+- Import local audio; collection backup/merge restore. Imported files remain on this phone. Background playback copies a local song into private app storage on its first play.
+- The player is bundled inside the APK: no ChatGPT login or private website access required. Music search uses an unofficial JioSaavn adapter with explicitly labelled Apple preview fallback. No music API key needed. Official YouTube embeds use their own video player, outside the native audio service.
 
-The direct APK does not require extracting a GitHub Actions ZIP. Open the downloaded APK on Android to install. Current release: v1.1.0 with the new Mehfil waveform/play logo.
+The app is now named Play Music. `in.mehfil.music`, `mehfil-*` storage keys and backup format are intentionally retained so upgrades preserve existing collections. The original personal APK and signed releases use the same certificate. Old `Mehfil-Music.apk` release links remain identical compatibility aliases.
 
+## Install
+Open the direct link on Android, download the APK, and install. Allow installation from that browser/file manager if requested. Requires Android 8.0+ and a current Android System WebView. Accept the notification prompt if shown for playback controls. Don't uninstall an existing app without a collection backup: a CI debug APK has a different signing key. JSON backups contain song lists, not audio bytes; keep original audio files too.
 
-This is a real installable Android application, with its player bundled inside the APK. It does **not** open a private ChatGPT Site and does not require ChatGPT login. Android 8.0+ and an up-to-date Android System WebView are required.
+## Verified behaviour
+The Android emulator instrumentation check validates screen-off position advancement, continued playback after closing the Activity, media-notification pause, and saved track/position after service stop and reopening. Browser UI checks covered real audio playback, Now Playing, favourites compatibility, and restoration at the saved position. Native code compiles against API 36, and signed APK hash/certificate checks run before release. No physical-phone test is claimed.
 
-## Features
-- JioSaavn catalog search and fresh stream resolution through a fixed native network adapter. No API key or separate backend setup required.
-- A clearly labelled short Apple preview fallback when the unofficial song source fails.
-- Favourites, playlists, queue, shuffle, repeat and recent history stored on the phone.
-- Import audio using Android's system file picker; imported files are stored in the app's browser storage.
-- JSON collection export through Android's Save dialog and merge restore. MP3/audio bytes are not included in a JSON backup.
-- YouTube official video embeds. Availability and background behaviour depend on YouTube and Android WebView.
-
-No “all songs”, permanent availability, background service, cloud sync, lock-screen reliability or 320 kbps guarantee is claimed. No source cookies or IP-block bypass is used. Unofficial providers can stop working. Keep your original audio files and collection backups: uninstalling or clearing app data removes local storage.
-
-## Install the delivered APK
-Download `Mehfil-Music.apk` on your Android phone. Open it and allow “Install unknown apps” for the browser/file manager if Android asks. Install, open Mehfil Music and search for a song. No ChatGPT account is needed. The supplied APK is signed for personal installation, not a Play Store upload.
-
-## GitHub APK builds
-After uploading this folder to your own repository, open **Actions → Build Android APK**. A push to `main` or **Run workflow** creates an APK artifact. Download **Mehfil-Music-APK**, unzip it, and install the APK.
-
-For upgrade compatibility with the supplied personal APK, keep the private signing backup outside GitHub. In **Settings → Secrets and variables → Actions**, add `MEHFIL_KEYSTORE_BASE64` (base64 of the private `mehfil.jks`) and `MEHFIL_KEYSTORE_PASSWORD` (from the private backup). The alias is `mehfil`. Without these secrets, Actions produces a debug APK that has a different signature and cannot update the supplied APK in place. Never commit the signing key or its password. No signing key is included in this source project.
-
-## Build on Windows
-Install Android Studio and Android API 36. Extract this folder, open PowerShell here, and run:
+## Build
+Open this root folder in Android Studio with Android API 36, or on Windows run:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build-on-windows.ps1
 ```
 
-The script downloads Gradle 8.13 from its official distribution and checks its SHA-256. It outputs `Mehfil-Music-debug.apk`. You can also open this root folder in Android Studio and build `app`. The project uses Android Gradle Plugin 8.11.1, Java 17+, and API 36.
+GitHub Actions builds the app from source. **Background playback device check** runs the custom instrumentation smoke test on an Android emulator. **Publish signed APK release** verifies and publishes only the explicitly prepared APK under `release/`; the private signing key is never committed or uploaded to Actions. Debug artifacts do not replace signed releases.
 
-## Source layout
-`app/src/main/java` contains the Android host and fixed provider adapter. `web/public` contains the shared web UI. `scripts/sync-web.py` bundles the shared UI with Android-specific export handling into `app/src/main/assets/www`. Run it after changing shared web code. Those generated assets are committed so Python is not required just to build Android. `web/worker.mjs` is the original optional web backend reference; it is not needed by the APK.
+For repeatable signed builds, preserve the private signing backup outside GitHub. Optional Actions secrets `MEHFIL_KEYSTORE_BASE64` and `MEHFIL_KEYSTORE_PASSWORD` allow source builds with that same key; alias `mehfil`. Never commit either the keystore or password.
 
-## Verification
-The delivered APK is compiled and its signature, manifest and bundled assets are checked. The web player was previously tested with a full song. Physical-phone/emulator installation has not been tested in this workspace; test search, playback, file import and backup on your phone before relying on it. Background playback is not guaranteed in this WebView version.
+## Source and local checks
+`app/src/main/java` holds the native audio service, media session, fixed provider adapter and origin-scoped WebMessagePort transport. No global JavaScript interface is exposed. `web/public` holds the shared player UI. Run `python scripts/sync-web.py` after editing it to update the bundled Android assets. The origin and file paths are restricted to app-owned content; imported audio is private and capped at 100 MB per file.
 
-## Publishing a direct APK release
-The Publish signed APK release workflow checks the prepared APK hash and signing certificate, then publishes release/Mehfil-Music.apk to GitHub Releases. The private signing key never enters the repository or workflow. To publish an update, build and sign locally using the original private key, update versionCode/versionName, replace release/Mehfil-Music.apk, metadata.json, SHA256SUMS.txt and notes.md, then push. This workflow publishes only this explicitly prepared APK; debug CI builds do not replace the release. The stable download URL always points to the latest non-prerelease. The original personal v1.0.0 and this release share a signing certificate. GitHub CI debug builds use another certificate.
+`npm test` checks saved-session validation. `PlaybackOrderCheck.java` checks queue boundaries and non-repeating shuffle selection. `npm run dev` is a development-only preview, not a production backend.
+
+To prepare a release, increment versionCode/versionName, sign with the original private key, replace both `release/Play-Music.apk` and its legacy alias, update metadata, SHA256SUMS and release notes, and push. Release tags are immutable; use a new version for a different APK. Online catalog completeness, 320 kbps availability and manufacturer background policies are not guaranteed.

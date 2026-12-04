@@ -39,6 +39,6 @@ jobs:
             echo 'Release tag already exists. Bump the version to publish a different APK.'
             exit 1
           fi
-          gh release create "$MUSIC_TAG" release/Mehfil-Music.apk release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Mehfil Music $MUSIC_TAG" --notes-file release/notes.md --latest
+          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Play Music $MUSIC_TAG" --notes-file release/notes.md --latest
           echo '### Direct APK download' >> "$GITHUB_STEP_SUMMARY"
-          echo 'https://github.com/lakhan455/play-music/releases/latest/download/Mehfil-Music.apk' >> "$GITHUB_STEP_SUMMARY"
+          echo 'https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk' >> "$GITHUB_STEP_SUMMARY"

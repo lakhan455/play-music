@@ -38,17 +38,17 @@ jobs:
         run: |
           if [ -n "$SIGNING_KEY" ] && [ -n "$SIGNING_PASSWORD" ]; then
             printf '%s' "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/mehfil.jks"
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/mehfil.jks" --ks-key-alias mehfil --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out Mehfil-Music.apk app/build/outputs/apk/release/app-release-unsigned.apk
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Mehfil-Music.apk
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/mehfil.jks" --ks-key-alias mehfil --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out Play-Music.apk app/build/outputs/apk/release/app-release-unsigned.apk
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify Play-Music.apk
             rm -f "$RUNNER_TEMP/mehfil.jks"
           else
             gradle --no-daemon :app:assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk Mehfil-Music-debug.apk
+            cp app/build/outputs/apk/debug/app-debug.apk Play-Music-debug.apk
             echo 'Debug APK only: configure signing secrets to update the delivered personal release APK without uninstalling.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Mehfil-Music-APK
-          path: Mehfil-Music*.apk
+          name: Play-Music-APK
+          path: Play-Music*.apk
           if-no-files-found: error
           retention-days: 30

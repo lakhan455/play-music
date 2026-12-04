@@ -20,5 +20,5 @@ if (-not (Test-Path $gradleExe)) {
 }
 & $gradleExe --no-daemon :app:assembleDebug
 if ($LASTEXITCODE -ne 0) { throw 'APK build failed. Upar actual compiler error dekhein.' }
-Copy-Item -Force '.\app\build\outputs\apk\debug\app-debug.apk' '.\Mehfil-Music-debug.apk'
-Write-Host "APK READY: $(Join-Path $PSScriptRoot 'Mehfil-Music-debug.apk')"
+Copy-Item -Force '.\app\build\outputs\apk\debug\app-debug.apk' '.\Play-Music-debug.apk'
+Write-Host "APK READY: $(Join-Path $PSScriptRoot 'Play-Music-debug.apk')"

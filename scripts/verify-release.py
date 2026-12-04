@@ -15,6 +15,8 @@ with zipfile.ZipFile(apk)as z:
  required={'classes.dex','AndroidManifest.xml','assets/www/index.html','assets/www/app.js','assets/www/collection.mjs'}
  if not required.issubset(z.namelist()):raise SystemExit('Missing application content')
  if any(n.endswith(('.jks','.keystore')) for n in z.namelist()):raise SystemExit('Private key found in APK')
-expected=sha+'  Mehfil-Music.apk\n'
+canonical=root/'release/Play-Music.apk'
+if not canonical.is_file() or hashlib.sha256(canonical.read_bytes()).hexdigest()!=sha:raise SystemExit('Canonical APK and legacy alias differ')
+expected=sha+'  Play-Music.apk\n'+sha+'  Mehfil-Music.apk\n'
 if(root/'release/SHA256SUMS.txt').read_text()!=expected:raise SystemExit('Checksum file mismatch')
 print('Verified prepared APK, signing certificate, assets and checksum:',metadata['tag'])

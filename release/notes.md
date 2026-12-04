@@ -1,11 +1,16 @@
-## Mehfil Music v1.1.0
+## Play Music v1.2.0
 
-- New original mint-and-jade waveform/play logo and Android adaptive launcher icon.
-- Download the APK directly below; no GitHub Actions ZIP required.
-- Search, playback, favourites, playlists, queue and recently played.
-- Import your own audio files and back up collection lists.
-- Self-contained player: no ChatGPT login or private Site access required.
+- Renamed the Android app to **Play Music** while preserving its existing package ID and collection storage.
+- Native foreground audio service keeps streamed songs and imported audio playing with the screen locked or the player screen closed.
+- Android media notification and lock-screen play/pause, previous/next and seek support through a media session.
+- Last song, playback list and position are saved. Reopen to continue from that point with Play; reopening does not unexpectedly autoplay paused music.
+- Redesigned navigation, compact mobile mini-player and a larger Now Playing panel.
+- Audio focus handling for other apps/calls, pause on headphone disconnect, and private native copies of imported songs for background playback.
 
-**Install:** download `Mehfil-Music.apk` on Android, open it and allow installation from your browser/file manager if prompted. Requires Android 8.0 or newer and an up-to-date Android System WebView.
+### Verified
+Android emulator smoke test passed: position advanced with the screen off, audio continued after Activity close, notification pause worked, and the track/position survived stopping the service and reopening. The web UI also restored a real song at its saved position. GitHub Android build passed. Physical phone models and manufacturer battery restrictions can behave differently.
 
-The APK is signed with the same key as the original personal v1.0.0 download. GitHub Actions debug APKs use a different signing key. Keep collection backups before changing installations. Physical-phone/emulator testing is not yet available; unofficial streaming sources and background playback are not guaranteed.
+### Install / update
+Download **Play-Music.apk** and install it over the original personal APK. Same signing certificate and package ID; no uninstall is needed for compatible previous personal releases. The old Mehfil-Music.apk link is retained as an identical alias. A previously installed GitHub CI debug build has a different signing key: back up your collection before changing installations.
+
+Requires Android 8.0+ with an up-to-date Android System WebView. Online songs need internet; unofficial catalog availability varies. Official YouTube videos use YouTube's player and are not handled by the background audio service. Powering the phone fully off or force-stopping the app stops playback.

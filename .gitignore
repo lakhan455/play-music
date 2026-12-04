@@ -9,3 +9,5 @@ local.properties
 *.idsig
 
 !release/Mehfil-Music.apk
+
+!release/Play-Music.apk
