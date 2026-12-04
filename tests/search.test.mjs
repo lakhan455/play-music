@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {SearchClient,localMatches,mergeTracks} from '../web/public/search.mjs';
+import {SearchClient,createSearchScheduler,localMatches,mergeTracks} from '../web/public/search.mjs';
 const song=(id,title='Night Drive')=>({id,title,artist:'My Artist',album:'Evening',source:'local'});
 const response=(tracks=[song('1')])=>Response.json({tracks,total:tracks.length,hasMore:false,source:'Fixture'});
 test('repeat searches use persistent cache without another network request; pages and expiry stay distinct',async()=>{
@@ -8,7 +8,7 @@ test('repeat searches use persistent cache without another network request; page
  const fetcher=async()=>{calls++;return response();};const client=new SearchClient({fetcher,storage,clock:()=>now});
  await client.load('Night   Drive');assert.equal((await client.load(' night drive ')).cached,true);assert.equal(calls,1);
  const reopened=new SearchClient({fetcher,storage,clock:()=>now});assert.equal((await reopened.load('NIGHT DRIVE')).cached,true);assert.equal(calls,1);
- await reopened.load('Night Drive',2);assert.equal(calls,2);now+=300001;await reopened.load('Night Drive');assert.equal(calls,3);
+ await reopened.load('Night Drive',2);assert.equal(calls,2);now+=19*60*1000;await reopened.load('Night Drive');assert.equal(calls,2);now+=60001;await reopened.load('Night Drive');assert.equal(calls,3);
 });
 test('a newer query aborts the older request instead of letting stale results win',async()=>{
  const fetcher=(url,{signal})=>url.includes('first')?new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true})):Promise.resolve(response([song('second')]));
@@ -25,4 +25,15 @@ test('a stalled request stops at the UI deadline',async()=>{
 test('local matching is instant, deduplicated and excludes old previews; loaded pages merge without duplicates',()=>{
  const a=song('1'),b=song('2','Day Drive'),preview={...song('3'),source:'preview'};
  assert.deepEqual(localMatches('NIGHT my artist',[[a,b],[a,preview]]),[a]);assert.deepEqual(mergeTracks([a],[a,b]),[a,b]);
+});
+
+test('typing a song sends one request after 600ms; fewer than 3 characters sends none',async()=>{
+ let now=0,seq=0,calls=0;const timers=new Map();const client=new SearchClient({fetcher:async()=>{calls++;return response();}});
+ const schedule=createSearchScheduler(q=>client.load(q),{setTimer:(fn,delay)=>{timers.set(++seq,{fn,at:now+delay});return seq;},clearTimer:id=>timers.delete(id)});
+ const tick=ms=>{now+=ms;for(const[id,t]of timers)if(t.at<=now){timers.delete(id);t.fn();}};
+ schedule('A');schedule('Ar');tick(1000);assert.equal(timers.size,0);assert.equal(calls,0);
+ for(const q of ['Ari','Arij','Ariji','Arijit']){schedule(q);tick(100);}
+ tick(499);assert.equal(calls,0);tick(1);assert.equal(calls,1);await new Promise(r=>setImmediate(r));
+ schedule('another');schedule.cancel();tick(600);assert.equal(calls,1);
+ await assert.rejects(client.load('ab'),/three characters/);assert.equal(calls,1);
 });

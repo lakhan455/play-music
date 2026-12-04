@@ -110,8 +110,8 @@ public final class MainActivity extends Activity {
     private static JSONObject getJson(String endpoint)throws Exception{return getJson(endpoint,12000);}
     private static JSONObject getJson(String endpoint,int timeout)throws Exception{
         URL url=new URL(endpoint);String host=url.getHost();
-        if(!"https".equals(url.getProtocol())||!(host.equals("saavn.sumit.co")))throw new IOException("Invalid provider");
-        HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setConnectTimeout(Math.min(timeout,3000));c.setReadTimeout(timeout);c.setInstanceFollowRedirects(false);c.setRequestProperty("Accept","application/json");c.setRequestProperty("User-Agent","PlayMusic/1.4");
+        if(!"https".equals(url.getProtocol())||!(host.equals("play-music-catalog-lakhan455.onrender.com")))throw new IOException("Invalid provider");
+        HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setConnectTimeout(Math.min(timeout,10000));c.setReadTimeout(timeout);c.setInstanceFollowRedirects(false);c.setRequestProperty("Accept","application/json");c.setRequestProperty("User-Agent","PlayMusic/1.6");
         try{if(c.getResponseCode()!=200)throw new ProviderException(c.getResponseCode());try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n,total=0;while((n=in.read(b))!=-1){total+=n;if(total>6*1024*1024)throw new IOException("Response too large");out.write(b,0,n);}return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));}}finally{c.disconnect();}
     }
     private static final class ProviderException extends IOException{final int status;ProviderException(int status){super("Provider unavailable");this.status=status;}}
@@ -119,26 +119,26 @@ public final class MainActivity extends Activity {
     private static volatile long searchBackoffUntil=0;
     private static String safeUrl(String value){try{URI u=new URI(value);return "https".equals(u.getScheme())?value:"";}catch(Exception e){return "";}}
     private static WebResourceResponse search(String q,String pageValue)throws Exception{
-        if(q==null||q.trim().length()<2||q.length()>120)return reply(400,"{\"error\":\"Search using 2–120 characters.\"}");
+        if(q==null||q.trim().length()<3||q.length()>120)return reply(400,"{\"error\":\"Search using 3–120 characters.\"}");
         int page=1;try{if(pageValue!=null)page=Integer.parseInt(pageValue);}catch(Exception e){return reply(400,"{\"error\":\"Invalid page.\"}");}if(page<1||page>1000)return reply(400,"{\"error\":\"Invalid page.\"}");
         String cacheKey=q.trim().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT)+"|"+page;
         String saved=searchCache.get(cacheKey);if(saved!=null){JSONObject entry=new JSONObject(saved);if(entry.optLong("expires")>System.currentTimeMillis())return reply(200,entry.getString("body"));searchCache.remove(cacheKey);}
         if(searchBackoffUntil>System.currentTimeMillis())return reply(429,new JSONObject().put("error","Music source is busy. Please try again shortly; your saved songs remain available.").put("retryAfter",Math.max(1,(searchBackoffUntil-System.currentTimeMillis())/1000)).toString());
         String encoded=URLEncoder.encode(q.trim(),"UTF-8");JSONArray songs=new JSONArray();JSONObject result=new JSONObject();
         try{
-            JSONObject response=getJson("https://saavn.sumit.co/api/search/songs?limit=30&page="+page+"&query="+encoded,4000);if(!response.optBoolean("success"))throw new IOException();JSONArray list=response.getJSONObject("data").getJSONArray("results");
+            JSONObject response=getJson("https://play-music-catalog-lakhan455.onrender.com/api/search/songs?limit=30&page="+page+"&query="+encoded,70000);if(!response.optBoolean("success"))throw new IOException();JSONArray list=response.getJSONObject("data").getJSONArray("results");
             for(int i=0;i<list.length();i++){JSONObject s=list.getJSONObject(i);JSONObject t=new JSONObject();t.put("id",s.getString("id"));t.put("title",s.optString("name","Unknown song"));t.put("duration",s.optInt("duration"));t.put("source","saavn");t.put("album",s.optJSONObject("album")==null?"":s.getJSONObject("album").optString("name"));StringBuilder artist=new StringBuilder();JSONObject artists=s.optJSONObject("artists");JSONArray people=artists==null?null:artists.optJSONArray("primary");if(people!=null)for(int j=0;j<people.length();j++){if(j>0)artist.append(", ");artist.append(people.getJSONObject(j).optString("name"));}t.put("artist",artist.length()>0?artist.toString():"Unknown artist");JSONArray images=s.optJSONArray("image");if(images!=null&&images.length()>0)t.put("image",safeUrl(images.getJSONObject(images.length()-1).optString("url")));songs.put(t);}
             int total=response.getJSONObject("data").optInt("total");result.put("source","JioSaavn").put("fallback",false).put("page",page).put("total",total).put("hasMore",total>0?page*30<total:songs.length()==30);
         }catch(Exception e){
             if(e instanceof ProviderException&&((ProviderException)e).status==429){searchBackoffUntil=System.currentTimeMillis()+30000;return reply(429,"{\"error\":\"Music source is busy. Try again in 30 seconds. Your saved songs remain available.\",\"retryAfter\":30}");}
             return reply(503,"{\"error\":\"Full-song search did not respond in time. Try again later or play your saved audio. No 30-second previews have been substituted.\"}");
         }
-        result.put("tracks",songs);String body=result.toString();searchCache.put(cacheKey,new JSONObject().put("expires",System.currentTimeMillis()+300000).put("body",body).toString());return reply(200,body);
+        result.put("tracks",songs);String body=result.toString();searchCache.put(cacheKey,new JSONObject().put("expires",System.currentTimeMillis()+1200000).put("body",body).toString());return reply(200,body);
     }
     public static String resolveAudio(JSONObject track)throws Exception{
         if("preview".equals(track.optString("source")))throw new IOException("This saved item is a 30-second preview. Search for the full song or import your own audio.");
         String id=track.optString("id");if(!id.matches("[\\w-]{1,50}"))throw new IOException("Invalid catalog song ID");
-        JSONObject response=getJson("https://saavn.sumit.co/api/songs/"+id);JSONArray streams=response.getJSONArray("data").getJSONObject(0).getJSONArray("downloadUrl");String selected="";int best=-1;for(int i=0;i<streams.length();i++){JSONObject entry=streams.getJSONObject(i);String u=safeUrl(entry.optString("url"));String host;try{host=new URI(u).getHost();}catch(Exception ignored){continue;}if(host==null||!(host.equals("saavncdn.com")||host.endsWith(".saavncdn.com")))continue;int score=0;try{score=Integer.parseInt(entry.optString("quality").replaceAll("[^0-9]",""));}catch(Exception ignored){}if(score>best){best=score;selected=u;}}if(selected.isEmpty())throw new IOException("This song is currently unavailable. Try another song.");return selected;
+        JSONObject response=getJson("https://play-music-catalog-lakhan455.onrender.com/api/songs/"+id);JSONArray streams=response.getJSONArray("data").getJSONObject(0).getJSONArray("downloadUrl");String selected="";int best=-1;for(int i=0;i<streams.length();i++){JSONObject entry=streams.getJSONObject(i);String u=safeUrl(entry.optString("url"));String host;try{host=new URI(u).getHost();}catch(Exception ignored){continue;}if(host==null||!(host.equals("saavncdn.com")||host.endsWith(".saavncdn.com")))continue;int score=0;try{score=Integer.parseInt(entry.optString("quality").replaceAll("[^0-9]",""));}catch(Exception ignored){}if(score>best){best=score;selected=u;}}if(selected.isEmpty())throw new IOException("This song is currently unavailable. Try another song.");return selected;
     }
     private static WebResourceResponse stream(String id)throws Exception{
         if(id==null||!id.matches("[\\w-]{1,50}"))return reply(400,"{\"error\":\"Invalid song ID.\"}");
