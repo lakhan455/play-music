@@ -35,8 +35,9 @@ public final class PlaybackService extends Service {
     private String error="";
     private Bitmap artwork;
     private volatile String snapshot="{}";
+    private final SleepTimer sleepTimer=new SleepTimer();
     private final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause(true);}};
-    private final Runnable tick=new Runnable(){@Override public void run(){updateSnapshot();if(SystemClock.elapsedRealtime()-lastSave>5000)persist();main.postDelayed(this,1000);}};
+    private final Runnable tick=new Runnable(){@Override public void run(){if(sleepTimer.due(SystemClock.elapsedRealtime()))pause(true);updateSnapshot();if(SystemClock.elapsedRealtime()-lastSave>5000)persist();main.postDelayed(this,1000);}};
 
     public static void play(Context c,JSONObject data){
         pendingPlay=data.toString();
@@ -45,7 +46,7 @@ public final class PlaybackService extends Service {
     public static JSONObject state(Context c){
         try{if(instance!=null)return new JSONObject(instance.snapshot);
             JSONObject saved=new JSONObject(c.getSharedPreferences("play_music",0).getString("session","{}"));
-            saved.put("active",false).put("playing",false).put("loading",false).put("restored",true).put("error","");return saved;
+            saved.put("active",false).put("playing",false).put("loading",false).put("restored",true).put("sleepMode","off").put("sleepDeadline",0).put("error","");return saved;
         }catch(Exception e){return new JSONObject();}
     }
     public static void command(String action,JSONObject data){PlaybackService s=instance;if(s!=null)s.main.post(()->s.dispatch(action,data));}
@@ -71,7 +72,7 @@ public final class PlaybackService extends Service {
         if("play".equals(action)){
             String data=pendingPlay;pendingPlay=null;
             startForegroundNow();
-            try{if(data==null)throw new Exception();JSONObject d=new JSONObject(data);track=validTrack(d.getJSONObject("track"));order=validList(d.optJSONArray("list"));queue=validList(d.optJSONArray("queue"));cursor=indexOf(order,track);shuffle=d.optBoolean("shuffle");repeat=d.optBoolean("repeat");playlistRun=d.optBoolean("playlistRun");volume=(float)Math.max(0,Math.min(1,d.optDouble("volume",.8)));startTrack(track,Math.max(0,d.optLong("position")),true);}
+            try{if(data==null)throw new Exception();JSONObject d=new JSONObject(data);JSONObject requested=validTrack(d.getJSONObject("track"));if(track!=null&&!track.optString("id").equals(requested.optString("id")))sleepTimer.trackChanged();track=requested;order=validList(d.optJSONArray("list"));queue=validList(d.optJSONArray("queue"));cursor=indexOf(order,track);shuffle=d.optBoolean("shuffle");repeat=d.optBoolean("repeat");playlistRun=d.optBoolean("playlistRun");volume=(float)Math.max(0,Math.min(1,d.optDouble("volume",.8)));startTrack(track,Math.max(0,d.optLong("position")),true);}
             catch(Exception e){fail("The selected song could not be opened.");}
         }else dispatch(action,new JSONObject());
         return START_NOT_STICKY;
@@ -81,10 +82,11 @@ public final class PlaybackService extends Service {
         switch(action){case "pause":pause(true);break;case "resume":resume();break;case "toggle":if(playing||loading)pause(true);else resume();break;case "next":next(false);break;case "previous":previous();break;case "seek":seek(d.optLong("position"));break;case "stop":stopPlayback();break;
         case "settings":shuffle=d.optBoolean("shuffle",shuffle);repeat=d.optBoolean("repeat",repeat);volume=(float)Math.max(0,Math.min(1,d.optDouble("volume",volume)));applyVolume(1);persist();break;
         case "queue":try{queue=validList(d.optJSONArray("queue"));persist();}catch(Exception ignored){}break;
+        case "sleep":if(track!=null){sleepTimer.set(d.optString("mode"),d.optLong("durationMs",d.optLong("minutes")*60000),SystemClock.elapsedRealtime());persist();}break;
         case "save":persist();break;default:break;}
     }
     private void startTrack(JSONObject selected,long seek,boolean autoplay){
-        track=selected;position=seek;duration=Math.max(0,selected.optLong("duration")*1000);error="";loading=true;playing=false;prepared=false;seeking=false;int token=++generation;
+        if(track!=null&&!track.optString("id").equals(selected.optString("id")))sleepTimer.trackChanged();track=selected;position=seek;duration=Math.max(0,selected.optLong("duration")*1000);error="";loading=true;playing=false;prepared=false;seeking=false;int token=++generation;
         releasePlayer();artwork=BitmapFactory.decodeResource(getResources(),R.drawable.ic_launcher);loadArtwork(selected,token);updateSession();updateSnapshot();persist();notifyPlayer();
         network.execute(()->{try{
             String source=selected.optString("source"),url;
@@ -94,7 +96,7 @@ public final class PlaybackService extends Service {
                 player=new MediaPlayer();player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());player.setWakeMode(getApplicationContext(),PowerManager.PARTIAL_WAKE_LOCK);
                 player.setOnPreparedListener(mp->{if(token!=generation||mp!=player)return;prepared=true;loading=false;duration=mp.getDuration();if("saavn".equals(selected.optString("source"))&&selected.optDouble("duration")>60&&duration<45000){fail("The source returned a short preview instead of the full song. Try another song or import your own audio.");return;}if(position>0){seeking=true;mp.seekTo(Math.min(position,Math.max(0,duration-100)),MediaPlayer.SEEK_CLOSEST);}if(autoplay)resume();else{updateSession();persist();notifyPlayer();}});
                 player.setOnSeekCompleteListener(mp->{if(token!=generation||mp!=player)return;seeking=false;position=mp.getCurrentPosition();updateSession();persist();});
-                player.setOnCompletionListener(mp->{if(token!=generation||mp!=player)return;position=duration;playing=false;if(repeat){position=0;mp.seekTo(0);resume();}else next(true);});
+                player.setOnCompletionListener(mp->{if(token!=generation||mp!=player)return;position=duration;playing=false;if(sleepTimer.completeSong()){pause(true);return;}if(repeat){position=0;mp.seekTo(0);resume();}else next(true);});
                 player.setOnErrorListener((mp,what,extra)->{if(token==generation)fail("Playback failed. Tap play to get a fresh stream.");return true;});
                 player.setDataSource(url);applyVolume(1);player.prepareAsync();
             }catch(Exception e){fail("This audio source could not be played.");}});
@@ -117,7 +119,7 @@ public final class PlaybackService extends Service {
         cursor=next;try{startTrack(order.getJSONObject(cursor),0,true);}catch(Exception e){fail("The next song could not be loaded.");}
     }
     private void previous(){if(position>3000){seek(0);return;}if(cursor>0){cursor--;try{startTrack(order.getJSONObject(cursor),0,true);}catch(Exception ignored){}}else seek(0);}
-    private void stopPlayback(){pause(true);++generation;releasePlayer();session.setActive(false);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
+    private void stopPlayback(){sleepTimer.clear();pause(true);++generation;releasePlayer();session.setActive(false);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
     private void fail(String message){loading=false;playing=false;prepared=false;error=message;releasePlayer();audioManager.abandonAudioFocusRequest(focus);updateSession();persist();notifyPlayer();}
     private void releasePlayer(){if(player!=null){try{player.reset();player.release();}catch(Exception ignored){}player=null;}}
     private void applyVolume(float factor){if(player!=null)try{player.setVolume(volume*factor,volume*factor);}catch(Exception ignored){}}
@@ -157,7 +159,7 @@ public final class PlaybackService extends Service {
         if(session!=null)b.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0,1,2));if(artwork!=null)b.setLargeIcon(artwork);return b.build();
     }
     private void notifyPlayer(){getSystemService(NotificationManager.class).notify(NOTIFICATION,notification());}
-    private void updateSnapshot(){try{if(player!=null&&prepared&&!seeking){position=player.getCurrentPosition();duration=player.getDuration();}JSONObject d=new JSONObject().put("active",true).put("playing",playing).put("loading",loading).put("position",position).put("duration",duration).put("queue",queue).put("list",order).put("shuffle",shuffle).put("repeat",repeat).put("playlistRun",playlistRun).put("volume",volume).put("error",error);if(track!=null)d.put("track",track);snapshot=d.toString();}catch(Exception ignored){}}
+    private void updateSnapshot(){try{if(player!=null&&prepared&&!seeking){position=player.getCurrentPosition();duration=player.getDuration();}JSONObject d=new JSONObject().put("active",true).put("playing",playing).put("loading",loading).put("position",position).put("duration",duration).put("queue",queue).put("list",order).put("shuffle",shuffle).put("repeat",repeat).put("playlistRun",playlistRun).put("volume",volume).put("sleepMode",sleepTimer.mode()).put("sleepDeadline",sleepTimer.mode().equals("timer")?System.currentTimeMillis()+sleepTimer.remaining(SystemClock.elapsedRealtime()):0).put("error",error);if(track!=null)d.put("track",track);snapshot=d.toString();}catch(Exception ignored){}}
     private void persist(){updateSnapshot();if(track!=null)getSharedPreferences("play_music",0).edit().putString("session",snapshot).apply();lastSave=SystemClock.elapsedRealtime();}
     @Override public void onTaskRemoved(Intent root){persist();super.onTaskRemoved(root);}
     @Override public void onDestroy(){persist();main.removeCallbacksAndMessages(null);++generation;releasePlayer();network.shutdownNow();artworkNetwork.shutdownNow();if(audioManager!=null)audioManager.abandonAudioFocusRequest(focus);if(session!=null)session.release();try{unregisterReceiver(noisy);}catch(Exception ignored){}instance=null;super.onDestroy();}

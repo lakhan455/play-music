@@ -30,7 +30,7 @@ public final class NativeTransport {
             if(Build.VERSION.SDK_INT>=33&&activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!activity.getPreferences(0).getBoolean("notificationAsked",false)){activity.getPreferences(0).edit().putBoolean("notificationAsked",true).apply();activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},80);}
             PlaybackService.play(activity,data);reply(source,id,new JSONObject().put("accepted",true),null);return;
         }
-        if(Arrays.asList("pause","resume","toggle","next","previous","seek","stop","settings","queue","save").contains(op)){PlaybackService.command(op,data);reply(source,id,new JSONObject().put("accepted",true),null);return;}
+        if(Arrays.asList("pause","resume","toggle","next","previous","seek","stop","settings","queue","save","sleep").contains(op)){PlaybackService.command(op,data);reply(source,id,new JSONObject().put("accepted",true),null);return;}
         if(op.startsWith("file.")){final JSONObject input=data;io.execute(()->fileOperation(source,id,op,input));return;}
         throw new IOException("Unknown player command");
     }catch(Exception e){reply(source,id,null,e.getMessage()==null?"Player command failed":e.getMessage());}}
