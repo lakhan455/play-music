@@ -1,19 +1,10 @@
-## Play Music v1.5.0 — black UI and three tabs
+Play Music v1.6.0
 
-**The live full-song search problem is not resolved.** The configured shared source returned HTTP 429 for the reported Tora query during investigation. No replacement full-song connection was verified. This release improves the interface and personal library while keeping that limitation explicit.
+- Replaced the failing shared catalog with your own Free Render backend in Singapore.
+- Live verification: Tora and Kesariya search returned HTTP 200. Tora's 179-second track supplied a 320kbps link; its audio CDN accepted a byte-range request with HTTP 206. ffprobe confirmed the fetched AAC media duration is 179.33 seconds, so the tested file is not a 30-second preview.
+- Search waits 600ms after typing stops and requires at least three characters. Older requests are cancelled; repeated queries use a 20-minute persistent cache.
+- The backend caches searches for 20 minutes and shares simultaneous identical requests. Fresh playback URLs are resolved when a song is played.
+- Free Render can sleep after inactivity. The first uncached search can take around a minute while it wakes up; the app now allows that wait. Warm-server logs for the tested query were 249ms, then 5ms from the backend cache, excluding network latency.
+- Existing black theme, three tabs, personal playlists, background media controls and saved playback position are retained.
 
-- Exactly three primary tabs: Home, Search, Your Library.
-- Playlists, liked songs, downloads, recent songs and the queue are grouped inside Your Library; playlist cards route directly to their songs.
-- True black/charcoal theme across screens, status/navigation bars, dialogs, notification tint and the player. White labels, monochrome icons and green controls.
-- Empty mini-player is hidden until a current/saved song exists.
-- Search retains cached/local matches, a short typing debounce and pagination. A failed source is labelled unavailable, not “song not found.” Short previews are not substituted for full songs.
-- Existing collection storage, backup compatibility, original signing identity, background playback and saved position are preserved.
-
-### Verification
-10 Node regression checks cover caching, cancellation, cooldown, pagination and resume. Android emulator checks cover the three-tab layout, black background, Library routes, playlists, playable local audio, background/media controls and restored state. Successful search examples in UI checks are fixtures, not live-provider success claims.
-
-### Screens
-Play-Music-Screens.zip contains 18 unedited Android 15 captures and an offline index.html gallery. Song names/collection entries use demo data. Extract the ZIP and open index.html to review all screens.
-
-### Update
-Install Play-Music.apk over the previous signed personal release; do not uninstall first. Version 1.5.0 / code 6, unchanged package ID and original signing certificate. Android 8.0+ with a current Android System WebView required. Local audio can be imported under Your Library > Downloads. New online songs require a functioning music provider.
+Install Play-Music.apk over the previous version. Keep the installed app and its data; uninstalling deletes the local collection. No API key is needed for this setup. Provider availability and catalog completeness are not guaranteed. Endpoint checks do not establish online playback on the user's physical phone; Android emulator playback tests use local generated audio.
