@@ -34,7 +34,7 @@ async function search(q,more=false){
  catch(e){if(token!==searchToken||e.name==='AbortError')return;$('sourceInfo').textContent=results.length?'Your saved songs · online source unavailable':'Online source unavailable';notice(e.message,true);}
  finally{if(token===searchToken){searchBusy=false;render();}}
 }
-$('query').onfocus=enterSearch;
+$('query').onfocus=enterSearch;$('query').onclick=enterSearch;
 $('query').oninput=()=>{clearTimeout(searchDebounce);searchClient.cancel();++searchToken;searchBusy=false;enterSearch();const q=$('query').value.trim();lastQuery=q;searchMore=false;searchTotal=0;results=q.length>=2?savedMatches(q):[];$('notice').hidden=true;render();if(q.length>=2)searchDebounce=setTimeout(()=>search(q),400);};
 $('query').onkeydown=e=>{if(e.key==='Escape')exitSearch();};$('searchBack').onclick=exitSearch;$('clearSearch').onclick=()=>{$('query').value='';$('query').dispatchEvent(new Event('input'));$('query').focus();};$('loadMore').onclick=()=>search(lastQuery,true);
 window.playMusicBack=()=>{if(searchMode){exitSearch();return true;}return false;};
