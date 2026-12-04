@@ -32,6 +32,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         js(w,"if(document.querySelector('#nowLike').getAttribute('aria-pressed')!=='true')document.querySelector('#nowLike').click();true");
         awaitUI(w,"JSON.parse(localStorage.getItem('mehfil-favourites')||'[]').some(t=>t.id==='instrumentation-tone')");
         reloadUI(w);
+        awaitUI(w,"document.querySelector('#nowLike').getAttribute('aria-pressed')==='true'");
         js(w,"document.querySelector('[data-view=favourites]').click();true");
         awaitUI(w,"!!document.querySelector('#tracks button[aria-label=\"Play Background playback test\"]')");
         js(w,"document.querySelector('#tracks button[aria-label=\"Play Background playback test\"]').click();true");
