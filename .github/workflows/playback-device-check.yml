@@ -51,7 +51,7 @@ jobs:
             mkdir -p screen-previews
             for file in $(adb shell run-as in.mehfil.music ls files/previews | tr -d '\r'); do adb exec-out run-as in.mehfil.music cat "files/previews/$file" > "screen-previews/$file"; done
             grep 'PLAY_MUSIC_SMOKE_OK' device-smoke.txt
-            test "$(find screen-previews -name '*.png' | wc -l)" -eq 17
+            test "$(find screen-previews -name '*.png' | wc -l)" -eq 18
       - uses: actions/upload-artifact@v4
         if: always()
         with:
