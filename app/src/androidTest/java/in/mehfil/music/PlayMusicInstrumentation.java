@@ -20,13 +20,17 @@ public final class PlayMusicInstrumentation extends Instrumentation {
     private void le(DataOutputStream out,int value)throws Exception{out.writeInt(Integer.reverseBytes(value));}
     private WebView web(View v){if(v instanceof WebView)return (WebView)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WebView found=web(g.getChildAt(i));if(found!=null)return found;}}return null;}
     private String js(WebView w,String script)throws Exception{CountDownLatch done=new CountDownLatch(1);String[] value={null};runOnMainSync(()->w.evaluateJavascript(script,result->{value[0]=result;done.countDown();}));if(!done.await(10,TimeUnit.SECONDS))throw new AssertionError("Player UI script timed out");return value[0];}
-    private void awaitUI(WebView w,String condition)throws Exception{long until=System.currentTimeMillis()+15000;while(System.currentTimeMillis()<until){if("true".equals(js(w,condition)))return;Thread.sleep(250);}throw new AssertionError("Player UI did not reach: "+condition+"; browser="+js(w,"navigator.userAgent")+"; visible="+js(w,"document.body.innerText.slice(0,1200)"));}
+    private void awaitUI(WebView w,String condition)throws Exception{long until=System.currentTimeMillis()+15000;while(System.currentTimeMillis()<until){if("true".equals(js(w,condition)))return;Thread.sleep(250);}throw new AssertionError("Player UI did not reach: "+condition+"; browser="+js(w,"navigator.userAgent")+"; visible="+js(w,"document.body.innerText.slice(0,1600)")+"; favourites="+js(w,"localStorage.getItem('mehfil-favourites')"));}
+    private void reloadUI(WebView w)throws Exception{
+        String marker="load"+System.nanoTime();js(w,"document.body.dataset.uiSmoke="+JSONObject.quote(marker)+";true");runOnMainSync(()->w.reload());
+        awaitUI(w,"!!document.body && document.body.dataset.uiSmoke!=="+JSONObject.quote(marker)+" && !!document.querySelector('[data-view=favourites]') && document.querySelector('[data-view=favourites]').onclick!==null");
+    }
     private void playlistUI(JSONObject track)throws Exception{
         WebView w=web(activity.findViewById(android.R.id.content));check(w!=null,"No player WebView");
         awaitUI(w,"!!document.querySelector('#nowLike') && !document.querySelector('#nowLike').disabled && document.querySelector('[data-view=favourites]').onclick!==null");
         js(w,"if(document.querySelector('#nowLike').textContent!=='♥')document.querySelector('#nowLike').click();true");
-        runOnMainSync(()->w.reload());
-        awaitUI(w,"!!document.querySelector('[data-view=favourites]') && document.querySelector('[data-view=favourites]').onclick!==null");
+        awaitUI(w,"JSON.parse(localStorage.getItem('mehfil-favourites')||'[]').some(t=>t.id==='instrumentation-tone')");
+        reloadUI(w);
         js(w,"document.querySelector('[data-view=favourites]').click();true");
         awaitUI(w,"!!document.querySelector('#tracks button[aria-label=\"Play Background playback test\"]')");
         js(w,"document.querySelector('#tracks button[aria-label=\"Play Background playback test\"]').click();true");
@@ -35,7 +39,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         js(w,"document.querySelector('#createForSong').click();true");awaitUI(w,"document.querySelector('#playlistDialog').open");
         js(w,"document.querySelector('#playlistName').value='Device test playlist';document.querySelector('#playlistForm').requestSubmit();true");
         awaitUI(w,"!document.querySelector('#playlistDialog').open && JSON.parse(localStorage.getItem('mehfil-playlists')).some(p=>p.name==='Device test playlist'&&p.tracks.some(t=>t.id==='instrumentation-tone'))");
-        runOnMainSync(()->w.reload());awaitUI(w,"!!document.querySelector('[data-view=playlists]') && document.querySelector('[data-view=playlists]').onclick!==null");
+        reloadUI(w);
         js(w,"document.querySelector('[data-view=playlists]').click();true");awaitUI(w,"document.querySelector('#playlistCards').textContent.includes('Device test playlist')");
         check("true".equals(js(w,"!!document.querySelector('#expandedShuffle') && !!document.querySelector('#expandedRepeat') && !!document.querySelector('#expandedVolume')")),"Expanded player controls missing");
         PlaybackService.command("pause",new JSONObject());
