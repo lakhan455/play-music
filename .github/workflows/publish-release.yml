@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: publish-signed-release
   cancel-in-progress: false
@@ -30,6 +31,20 @@ jobs:
           sdkmanager 'build-tools;36.0.0'
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs release/Mehfil-Music.apk > "$RUNNER_TEMP/apk-certificate.txt"
           python3 scripts/verify-release.py --certificate-file "$RUNNER_TEMP/apk-certificate.txt"
+      - name: Download verified screen captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SCREEN_RUN=$(python3 -c 'import json;print(json.load(open("release/metadata.json"))["screen_run_id"])')
+          gh run view "$SCREEN_RUN" --json conclusion,headSha > "$RUNNER_TEMP/screen-run.json"
+          python3 - "$RUNNER_TEMP/screen-run.json" <<'PYTHON'
+          import json,sys
+          run=json.load(open(sys.argv[1]));metadata=json.load(open('release/metadata.json'))
+          assert run['conclusion']=='success', 'Screen verification run did not pass'
+          assert run['headSha']==metadata['screen_source_sha'], 'Screen captures do not match the verified source'
+          PYTHON
+          gh run download "$SCREEN_RUN" --name Play-Music-screen-previews --dir "$RUNNER_TEMP/screen-previews"
+          python3 scripts/package-screen-previews.py "$RUNNER_TEMP/screen-previews" release/Play-Music-Screens.zip
       - name: Publish APK for direct download
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,6 +54,6 @@ jobs:
             echo 'Release tag already exists. Bump the version to publish a different APK.'
             exit 1
           fi
-          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Play Music $MUSIC_TAG" --notes-file release/notes.md --latest
+          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/SHA256SUMS.txt release/Play-Music-Screens.zip --target "$GITHUB_SHA" --title "Play Music $MUSIC_TAG" --notes-file release/notes.md --latest
           echo '### Direct APK download' >> "$GITHUB_STEP_SUMMARY"
           echo 'https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk' >> "$GITHUB_STEP_SUMMARY"

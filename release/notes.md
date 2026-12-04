@@ -1,16 +1,20 @@
-## Play Music v1.3.0
+## Play Music v1.4.0 — faster focused search and every screen preview
 
-- Selecting a song opens an olive Now Playing card automatically: large cover, title/artist, elapsed/remaining time, seek, play/pause, skip, shuffle/repeat and volume.
-- **Save to playlist** in the player opens your own playlists. Create a new playlist with the current song, or add it to an existing one. Collections stay on this phone and survive app reload/update.
-- Real song artwork is loaded into the Android media session and media notification; imported files use embedded covers when available. The final lock-screen layout belongs to Android and differs by phone/version.
-- Removed automatic Apple 30-second preview substitution when full-song search fails. Older saved preview entries offer Find full song; they are preserved in collections and backups but cannot play as full tracks.
-- Native playback rejects unexpectedly short streams for long catalog songs. Full local audio continues past 30 seconds and retains background controls and resume.
+- Tap Search to hide Home immediately. Clear, recent searches and Back are available; results replace the Home feed.
+- Matching saved songs show immediately. Successful online query/pages cache for 5 minutes, including across app restarts. Typing debounces for 400 ms, newer queries cancel older UI requests, and stale results cannot replace the current screen.
+- Requests have a bounded 8-second UI deadline (Android search connect/read limits 3/4 seconds). HTTP 429 triggers a short cooldown instead of repeatedly hammering the source.
+- Load more songs retrieves subsequent catalog pages of 30; search is no longer limited to the initial 24 songs.
+- Removed the YouTube link button and video player.
+- Updated Home tiles, Search, Liked, Playlists/detail/create/save/rename, Now Playing, Recent, Offline, Queue, Backup and Help with consistent spacing, colors, readable text and artwork fallbacks. Removed unnecessary collection storage writes every playback tick.
+- Background audio, lock-screen media session, saved position and original collection storage remain compatible.
 
-### Important catalog limitation
-The third-party full-song source returned HTTP 429 during release verification. This release does not claim that online full-song availability has been restored. It shows an honest unavailable message rather than playing a 30-second substitute. Retry later, or use Offline > Import audio for your own full songs. No API key is needed; importing and saving a playlist are different operations. Saving a catalog entry is not an offline download.
+### All screen images
+Download **Play-Music-Screens.zip** for 17 unedited Android 15 emulator captures. They use demo/local song labels and deterministic search responses to demonstrate layout and verify the search flow. They are not evidence of live catalog availability. Extract the ZIP and open index.html for a gallery of every screen, or open individual PNGs; read the included README.
 
-### Verification
-Node regression checks passed for unavailable-source handling, CDN selection and resume validation. Android emulator checks cover playback beyond 30 seconds with a generated 75-second local WAV, screen-off playback, notification controls, Activity close, saved position, automatic Now Playing opening and custom-playlist persistence across reload. No physical-phone or live full catalog playback verification is claimed.
+### Verification and catalog limitation
+10 Node regression checks pass. Android device checks cover focused search, pagination, repeat-query cache, custom playlist persistence, automatic player opening, playback beyond 30 seconds using generated local audio, background/notification controls and saved position. APK content, signing certificate and checksum are verified before publishing.
 
-### Update
-Install Play-Music.apk over the previous signed personal release; the package ID and original signing certificate are unchanged. Do not uninstall first. The old Mehfil-Music.apk URL remains an identical compatibility alias. Android 8.0+, current WebView; online tracks need internet. Power-off and Force stop stop audio. Official YouTube video playback remains separate from the native audio service.
+The live full-song source still returned HTTP 429 during this update. App-side speed improvements do not remove the external source's request limit or guarantee every song. Cached searches and imported local files work independently; failed full searches are never substituted with 30-second previews.
+
+### Install
+Install **Play-Music.apk** over the previous signed personal release. Do not uninstall first. Version 1.4.0 / code 5; unchanged application ID and signing certificate. Android 8.0+ and a current Android System WebView required. Manufacturer background restrictions and full phone power-off/Force stop can stop playback.
