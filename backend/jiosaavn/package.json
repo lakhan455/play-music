@@ -27,7 +27,7 @@
     }
   },
   "scripts": {
-    "build": "tsc && tsc-alias",
+    "build": "tsc && tsc-alias && python3 scripts/install-youtube.py",
     "start": "node --conditions=production dist/node-server.js",
     "test:local": "node --conditions=production --test tests/*.test.mjs"
   },

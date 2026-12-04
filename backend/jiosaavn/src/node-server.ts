@@ -1,5 +1,7 @@
 import { serve } from '@hono/node-server'
 import app from './server'
+import {registerYoutube} from './youtube'
+registerYoutube(app)
 const port = Number(process.env.PORT || 10000)
 const server = serve({ fetch: app.fetch, hostname: '0.0.0.0', port })
 console.log(JSON.stringify({ event: 'catalog_listening', port }))
