@@ -2,6 +2,8 @@ package in.mehfil.music;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.webkit.WebView;
+import android.view.*;
 import org.json.*;
 import java.io.*;
 import java.util.concurrent.*;
@@ -16,6 +18,27 @@ public final class PlayMusicInstrumentation extends Instrumentation {
     private void waitPaused()throws Exception{long until=System.currentTimeMillis()+5000;while(System.currentTimeMillis()<until){if(!state().optBoolean("playing"))return;Thread.sleep(100);}throw new AssertionError("Pause action did not stop audio");}
     private void wav(File f)throws Exception{try(DataOutputStream out=new DataOutputStream(new FileOutputStream(f))){int bytes=8000*2*75;out.writeBytes("RIFF");le(out,36+bytes);out.writeBytes("WAVEfmt ");le(out,16);out.writeShort(Short.reverseBytes((short)1));out.writeShort(Short.reverseBytes((short)1));le(out,8000);le(out,16000);out.writeShort(Short.reverseBytes((short)2));out.writeShort(Short.reverseBytes((short)16));out.writeBytes("data");le(out,bytes);byte[] block=new byte[8000];while(bytes>0){int n=Math.min(bytes,block.length);out.write(block,0,n);bytes-=n;}}}
     private void le(DataOutputStream out,int value)throws Exception{out.writeInt(Integer.reverseBytes(value));}
+    private WebView web(View v){if(v instanceof WebView)return (WebView)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WebView found=web(g.getChildAt(i));if(found!=null)return found;}}return null;}
+    private String js(WebView w,String script)throws Exception{CountDownLatch done=new CountDownLatch(1);String[] value={null};runOnMainSync(()->w.evaluateJavascript(script,result->{value[0]=result;done.countDown();}));if(!done.await(10,TimeUnit.SECONDS))throw new AssertionError("Player UI script timed out");return value[0];}
+    private void awaitUI(WebView w,String condition)throws Exception{long until=System.currentTimeMillis()+15000;while(System.currentTimeMillis()<until){if("true".equals(js(w,condition)))return;Thread.sleep(250);}throw new AssertionError("Player UI did not reach: "+condition);}
+    private void playlistUI(JSONObject track)throws Exception{
+        WebView w=web(activity.findViewById(android.R.id.content));check(w!=null,"No player WebView");
+        awaitUI(w,"!!document.querySelector('#tracks')");
+        js(w,"localStorage.setItem('mehfil-favourites',"+JSONObject.quote(new JSONArray().put(track).toString())+");true");
+        runOnMainSync(()->w.reload());Thread.sleep(2000);
+        js(w,"document.querySelector('[data-view=favourites]').click();true");
+        awaitUI(w,"!!document.querySelector('#tracks button[aria-label=\"Play Background playback test\"]')");
+        js(w,"document.querySelector('#tracks button[aria-label=\"Play Background playback test\"]').click();true");
+        awaitUI(w,"document.querySelector('#playerDialog').open && document.querySelector('#expandedTitle').textContent==='Background playback test'");
+        js(w,"document.querySelector('#expandedAddPlaylist').click();true");awaitUI(w,"document.querySelector('#addPlaylistDialog').open");
+        js(w,"document.querySelector('#createForSong').click();true");awaitUI(w,"document.querySelector('#playlistDialog').open");
+        js(w,"document.querySelector('#playlistName').value='Device test playlist';document.querySelector('#playlistForm').requestSubmit();true");
+        awaitUI(w,"!document.querySelector('#playlistDialog').open && JSON.parse(localStorage.getItem('mehfil-playlists')).some(p=>p.name==='Device test playlist'&&p.tracks.some(t=>t.id==='instrumentation-tone'))");
+        runOnMainSync(()->w.reload());Thread.sleep(2000);
+        js(w,"document.querySelector('[data-view=playlists]').click();true");awaitUI(w,"document.querySelector('#playlistCards').textContent.includes('Device test playlist')");
+        check("true".equals(js(w,"!!document.querySelector('#expandedShuffle') && !!document.querySelector('#expandedRepeat') && !!document.querySelector('#expandedVolume')")),"Expanded player controls missing");
+        PlaybackService.command("pause",new JSONObject());
+    }
     @Override public void onStart(){Bundle result=new Bundle();try{
         Context context=getTargetContext();Intent launch=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);activity=startActivitySync(launch);waitForIdleSync();
         File dir=new File(context.getFilesDir(),"music");dir.mkdirs();wav(new File(dir,"instrumentation-tone.audio"));
@@ -34,6 +57,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         getUiAutomation().executeShellCommand("input keyevent 224").close();activity=startActivitySync(launch);waitForIdleSync();Thread.sleep(1500);
         // The service/preferences checks do not depend on Chromium renderer timing.
         check("instrumentation-tone".equals(state().getJSONObject("track").getString("id")),"Reopening app lost the last track");check(!state().optBoolean("playing"),"Reopening silently autoplayed");
-        result.putString("stream","PLAY_MUSIC_SMOKE_OK: playback beyond 30 seconds, media session, lock-screen progress, notification pause, Activity close and persisted resume verified.\n");finish(Activity.RESULT_OK,result);
+        playlistUI(track);
+        result.putString("stream","PLAY_MUSIC_SMOKE_OK: automatic player opening, custom playlist save/reload, playback beyond 30 seconds, media session, lock-screen progress, notification pause, Activity close and persisted resume verified.\n");finish(Activity.RESULT_OK,result);
     }catch(Throwable e){result.putString("stream","PLAY_MUSIC_SMOKE_FAILED: "+e.toString()+"\n");finish(Activity.RESULT_CANCELED,result);}}
 }
