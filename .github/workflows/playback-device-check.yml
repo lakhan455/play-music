@@ -27,6 +27,8 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Install compile SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Player regression checks
+        run: node --test tests/*.test.mjs
       - name: Build device test
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable emulator acceleration
@@ -44,10 +46,20 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell pm grant in.mehfil.music android.permission.POST_NOTIFICATIONS
             adb shell am instrument -w in.mehfil.music.test/in.mehfil.music.PlayMusicInstrumentation | tee device-smoke.txt
             grep 'PLAY_MUSIC_SMOKE_OK' device-smoke.txt
+            mkdir -p screen-previews
+            for file in $(adb shell run-as in.mehfil.music ls files/previews | tr -d '\r'); do adb exec-out run-as in.mehfil.music cat "files/previews/$file" > "screen-previews/$file"; done
+            test "$(find screen-previews -name '*.png' | wc -l)" -eq 17
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Play-Music-device-evidence
           path: device-smoke.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Play-Music-screen-previews
+          path: screen-previews/*.png
+          if-no-files-found: error
+          retention-days: 90
