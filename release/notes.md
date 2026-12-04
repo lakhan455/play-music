@@ -1,16 +1,16 @@
-## Play Music v1.2.0
+## Play Music v1.3.0
 
-- Renamed the Android app to **Play Music** while preserving its existing package ID and collection storage.
-- Native foreground audio service keeps streamed songs and imported audio playing with the screen locked or the player screen closed.
-- Android media notification and lock-screen play/pause, previous/next and seek support through a media session.
-- Last song, playback list and position are saved. Reopen to continue from that point with Play; reopening does not unexpectedly autoplay paused music.
-- Redesigned navigation, compact mobile mini-player and a larger Now Playing panel.
-- Audio focus handling for other apps/calls, pause on headphone disconnect, and private native copies of imported songs for background playback.
+- Selecting a song opens an olive Now Playing card automatically: large cover, title/artist, elapsed/remaining time, seek, play/pause, skip, shuffle/repeat and volume.
+- **Save to playlist** in the player opens your own playlists. Create a new playlist with the current song, or add it to an existing one. Collections stay on this phone and survive app reload/update.
+- Real song artwork is loaded into the Android media session and media notification; imported files use embedded covers when available. The final lock-screen layout belongs to Android and differs by phone/version.
+- Removed automatic Apple 30-second preview substitution when full-song search fails. Older saved preview entries offer Find full song; they are preserved in collections and backups but cannot play as full tracks.
+- Native playback rejects unexpectedly short streams for long catalog songs. Full local audio continues past 30 seconds and retains background controls and resume.
 
-### Verified
-Android emulator smoke test passed: position advanced with the screen off, audio continued after Activity close, notification pause worked, and the track/position survived stopping the service and reopening. The web UI also restored a real song at its saved position. GitHub Android build passed. Physical phone models and manufacturer battery restrictions can behave differently.
+### Important catalog limitation
+The third-party full-song source returned HTTP 429 during release verification. This release does not claim that online full-song availability has been restored. It shows an honest unavailable message rather than playing a 30-second substitute. Retry later, or use Offline > Import audio for your own full songs. No API key is needed; importing and saving a playlist are different operations. Saving a catalog entry is not an offline download.
 
-### Install / update
-Download **Play-Music.apk** and install it over the original personal APK. Same signing certificate and package ID; no uninstall is needed for compatible previous personal releases. The old Mehfil-Music.apk link is retained as an identical alias. A previously installed GitHub CI debug build has a different signing key: back up your collection before changing installations.
+### Verification
+Node regression checks passed for unavailable-source handling, CDN selection and resume validation. Android emulator checks cover playback beyond 30 seconds with a generated 75-second local WAV, screen-off playback, notification controls, Activity close, saved position, automatic Now Playing opening and custom-playlist persistence across reload. No physical-phone or live full catalog playback verification is claimed.
 
-Requires Android 8.0+ with an up-to-date Android System WebView. Online songs need internet; unofficial catalog availability varies. Official YouTube videos use YouTube's player and are not handled by the background audio service. Powering the phone fully off or force-stopping the app stops playback.
+### Update
+Install Play-Music.apk over the previous signed personal release; the package ID and original signing certificate are unchanged. Do not uninstall first. The old Mehfil-Music.apk URL remains an identical compatibility alias. Android 8.0+, current WebView; online tracks need internet. Power-off and Force stop stop audio. Official YouTube video playback remains separate from the native audio service.
