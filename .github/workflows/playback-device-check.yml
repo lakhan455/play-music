@@ -37,8 +37,8 @@ jobs:
       - name: Verify background playback on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
-          target: default
+          api-level: 35
+          target: google_apis
           arch: x86_64
           disable-animations: true
           script: |
