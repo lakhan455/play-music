@@ -1,10 +1,10 @@
-Play Music 1.24.0 — account collections and optional sync
+Play Music 1.25.0 — offline playlists, storage and playback timing
 
-- Account-scoped likes, playlists, history, queue and preferences. Explicit old-device import merges safely and retains original data; imported/downloaded audio remains device-wide.
-- Optional manual Supabase collection merge, native-only session tokens, revision conflicts and stale-account response protection. Owner-only SQL is included in supabase/library-sync.sql. The database must be set up before sync works; real database/RLS and Google OAuth are not certified by mocked checks.
-- In-app stable GitHub update check with numeric version comparison, expected repository/APK validation and explicit release-page opening. Android retains control of installation/signature verification.
-- Source dashboard shows observed search-provider states and native playback failure information; no fabricated uptime or all-songs guarantee.
+- One-tap downloads for saved playlists and Liked Songs: eligible sources only, deduplicated durable queue (up to 200 pending songs), inline completion percentage, stream-only counts and approximate 64–320 kbps size range. No download modal or custom download notification. Failed source downloads can be retried; availability is checked by the source.
+- Storage manager separates saved downloads, unfinished downloads, imported native audio, temporary playback cache and device free space. Choose 100/250/500 MB or 1 GB download budget. Lowering the budget does not delete existing files. Remove individual offline copies explicitly; active playback files are protected. Clearing playback cache preserves offline downloads.
+- Transfer budget is enforced for known and unknown-length responses. Small budgets no longer reserve 80 MB for each small song. Range validators and exact resume checks remain.
+- Playback details expose cold-network/cache/offline path, resolution, ready and native player-start timings. These measure native request to player events, not exact speaker latency or guaranteed instant playback.
 
-Validation: 63 JavaScript checks; responsive mocked account/login UI checks; production and instrumentation Java compilation. Release publication requires the exact-commit native emulator local-audio smoke workflow. Real catalog availability, Google OAuth, live Supabase writes and physical phone behaviour still require user/device validation.
+Validation: 65 JavaScript tests; real Java queue/transfer tests with fake Android/network adapters (atomic batch validation, duplicate handling, enqueue during active transfer, non-destructive budget updates, known/unknown-length budget enforcement); responsive mocked UI checks. Publication requires exact-commit Android emulator tests, including offline startup metrics, native local-audio controls, screen-off/background playback and account playback reset.
 
-Cloud merge is manual and additive: local deletions do not propagate; simultaneous edits stay local for the next sync. No audio-file or credential upload. Roadmap items 5–15 remain proposed.
+No real Google OAuth, live Supabase sync or all-catalog playback certification. Supabase sync still needs the owner's SQL setup described in supabase/README.md. Recommendations, crossfade, widgets and other unimplemented roadmap items remain pending. Imported/downloaded files are kept.

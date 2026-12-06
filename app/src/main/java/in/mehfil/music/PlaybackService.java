@@ -38,7 +38,7 @@ public final class PlaybackService extends Service {
     private String error="";
     private Bitmap artwork;
     private String stage="idle",failureStage="",errorCode="";
-    private long receivedBytes=0,totalBytes=0,attemptStarted=0,startupElapsedMs=0;
+    private long receivedBytes=0,totalBytes=0,attemptStarted=0,startupElapsedMs=0,resolveElapsedMs=0,startElapsedMs=0;private String audioPath="none";
     private AudioCache audioCache;
     private ProgressiveSource progressive;private boolean buffering=false;
     private volatile String snapshot="{}";
@@ -95,22 +95,22 @@ public final class PlaybackService extends Service {
     }
     private void startTrack(JSONObject selected,long seek,boolean autoplay){startTrack(selected,seek,autoplay,false);}
     private void startTrack(JSONObject selected,long seek,boolean autoplay,boolean refresh){if(track==null||!track.optString("id").equals(selected.optString("id"))||!track.optString("source").equals(selected.optString("source")))recovery.reset();waitingNetwork=false;++recoveryGeneration;userIntent=autoplay;
-        if(track!=null&&!track.optString("id").equals(selected.optString("id")))sleepTimer.trackChanged();track=selected;position=seek;duration=Math.max(0,selected.optLong("duration")*1000);error="";errorCode="";failureStage="";buffering=false;stage="resolving";receivedBytes=0;totalBytes=0;attemptStarted=SystemClock.elapsedRealtime();startupElapsedMs=0;loading=true;playing=false;prepared=false;seeking=false;int token=++generation;
+        if(track!=null&&!track.optString("id").equals(selected.optString("id")))sleepTimer.trackChanged();track=selected;position=seek;duration=Math.max(0,selected.optLong("duration")*1000);error="";errorCode="";failureStage="";buffering=false;stage="resolving";receivedBytes=0;totalBytes=0;attemptStarted=SystemClock.elapsedRealtime();startupElapsedMs=0;resolveElapsedMs=0;startElapsedMs=0;audioPath="resolving";loading=true;playing=false;prepared=false;seeking=false;int token=++generation;
         main.postDelayed(()->{if(token==generation&&loading){errorCode="AUDIO_START_DEADLINE";fail("Audio did not become ready. Open playback details for the failure stage.");}},60000);
         releasePlayer();artwork=BitmapFactory.decodeResource(getResources(),R.drawable.ic_launcher);loadArtwork(selected,token);updateSession();updateSnapshot();persist();notifyPlayer();
         network.execute(()->{if(token!=generation)return;try{
             String source=selected.optString("source"),url;
-            if("local".equals(source)){File f=new File(new File(getFilesDir(),"music"),selected.getString("id")+".audio");if(!f.isFile())throw new IOException(selected.optString("id").matches("dl_(audius|saavn)_.+")?"This download was removed. Find the song online to download it again.":"Import this audio file again on this phone.");url=f.getAbsolutePath();}
-            else if("audius".equals(source)){url=MainActivity.resolveAudiusAudio(selected.getString("id"));}
-            else{File cached=audioCache.cached(selected.getString("id"));if(cached==null){
-                String remote=MainActivity.resolveAudio(selected,refresh);final GrowingAudio[] growing={null};final boolean[] early={false};
+            if("local".equals(source)){audioPath="offline";File f=new File(new File(getFilesDir(),"music"),selected.getString("id")+".audio");if(!f.isFile())throw new IOException(selected.optString("id").matches("dl_(audius|saavn)_.+")?"This download was removed. Find the song online to download it again.":"Import this audio file again on this phone.");url=f.getAbsolutePath();}
+            else if("audius".equals(source)){audioPath="direct-stream";url=MainActivity.resolveAudiusAudio(selected.getString("id"));if(token!=generation)return;resolveElapsedMs=SystemClock.elapsedRealtime()-attemptStarted;}
+            else{File cached=audioCache.cached(selected.getString("id"));if(cached==null){audioPath="network-buffer";
+                String remote=MainActivity.resolveAudio(selected,refresh);if(token!=generation)return;resolveElapsedMs=SystemClock.elapsedRealtime()-attemptStarted;final GrowingAudio[] growing={null};final boolean[] early={false};
                 AudioCache.Progress progress=(received,total)->main.post(()->{if(token==generation){receivedBytes=received;totalBytes=total;updateSnapshot();}});
                 AudioCache.Observer observer=(file,received,total)->{if(growing[0]!=null)growing[0].update(received);else if(!refresh&&total>0&&received>=Math.min(131072,total)&&token==generation){GrowingAudio data=new GrowingAudio(file,total,received,()->token!=generation);growing[0]=data;early[0]=true;prepareTrack(selected,seek,autoplay,refresh,token,null,data);}};
                 main.post(()->{if(token==generation){stage="downloading";updateSnapshot();}});
                 try{cached=audioCache.fetch(selected.getString("id"),remote,()->token!=generation,progress,observer);if(growing[0]!=null)growing[0].finish();}
                 catch(Exception fetchError){if(growing[0]!=null){growing[0].failed(fetchError);throw fetchError;}String code=fetchError.getMessage();if(!refresh&&token==generation&&(fetchError instanceof java.net.SocketTimeoutException||fetchError instanceof java.net.SocketException||code!=null&&(code.matches("AUDIO_HTTP_(403|404|410|502|503|504)")||code.equals("AUDIO_INCOMPLETE")))){String renewed=MainActivity.resolveAudio(selected,true);cached=audioCache.fetch(selected.getString("id"),renewed,()->token!=generation,progress);}else throw fetchError;}
                 main.post(()->prefetchNext(token));if(early[0])return;
-            }else main.post(()->prefetchNext(token));url=cached.getAbsolutePath();}
+            }else{audioPath="cache-hit";main.post(()->prefetchNext(token));}url=cached.getAbsolutePath();}
             prepareTrack(selected,seek,autoplay,refresh,token,url,null);
         }catch(Exception e){main.post(()->{if(token==generation){errorCode=e instanceof java.net.SocketTimeoutException?"AUDIO_NETWORK_TIMEOUT":e.getMessage()!=null&&e.getMessage().startsWith("AUDIO_")?e.getMessage():"AUDIO_NETWORK_ERROR";fail("Audio connection failed ("+errorCode+"). Tap Retry.");}});}});
     }
@@ -128,7 +128,7 @@ public final class PlaybackService extends Service {
     }
     private void resume(){if(track==null)return;userIntent=true;if(waitingNetwork){waitingNetwork=false;++recoveryGeneration;recovery.reset();}if(loading)return;if(!prepared||player==null){startTrack(track,position,true);return;}
         if(audioManager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){error="Another app is using audio. Tap play to retry.";updateSnapshot();notifyPlayer();return;}
-        try{player.start();playing=true;error="";updateSession();persist();notifyPlayer();}catch(Exception e){fail("Tap play to reopen this song.");}
+        try{player.start();if(startElapsedMs==0)startElapsedMs=SystemClock.elapsedRealtime()-attemptStarted;playing=true;error="";updateSession();persist();notifyPlayer();}catch(Exception e){fail("Tap play to reopen this song.");}
     }
     private void pause(boolean abandon){if(waitingNetwork){error="";stage="paused";}userIntent=false;waitingNetwork=false;++recoveryGeneration;resumeOnGain=abandon?false:resumeOnGain;
         if(loading){++generation;loading=false;releasePlayer();prepared=false;}
@@ -192,7 +192,7 @@ public final class PlaybackService extends Service {
         if(session!=null)b.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0,1,2));if(artwork!=null)b.setLargeIcon(artwork);return b.build();
     }
     private void notifyPlayer(){getSystemService(NotificationManager.class).notify(NOTIFICATION,notification());}
-    private void updateSnapshot(){try{if(player!=null&&prepared&&!seeking){position=player.getCurrentPosition();duration=player.getDuration();}JSONObject d=new JSONObject().put("active",true).put("playing",playing).put("loading",loading).put("buffering",buffering).put("position",position).put("duration",duration).put("queue",queue).put("list",order).put("shuffle",shuffle).put("repeat",repeat).put("playlistRun",playlistRun).put("volume",volume).put("sleepMode",sleepTimer.mode()).put("sleepDeadline",sleepTimer.mode().equals("timer")?System.currentTimeMillis()+sleepTimer.remaining(SystemClock.elapsedRealtime()):0).put("error",error).put("stage",stage).put("recoveryAttempts",recovery.attempts()).put("waitingNetwork",waitingNetwork).put("failureStage",failureStage).put("errorCode",errorCode).put("receivedBytes",receivedBytes).put("totalBytes",totalBytes).put("attemptMs",loading&&attemptStarted>0?SystemClock.elapsedRealtime()-attemptStarted:startupElapsedMs);if(track!=null)d.put("track",track);snapshot=d.toString();}catch(Exception ignored){}}
+    private void updateSnapshot(){try{if(player!=null&&prepared&&!seeking){position=player.getCurrentPosition();duration=player.getDuration();}JSONObject d=new JSONObject().put("active",true).put("playing",playing).put("loading",loading).put("buffering",buffering).put("position",position).put("duration",duration).put("queue",queue).put("list",order).put("shuffle",shuffle).put("repeat",repeat).put("playlistRun",playlistRun).put("volume",volume).put("sleepMode",sleepTimer.mode()).put("sleepDeadline",sleepTimer.mode().equals("timer")?System.currentTimeMillis()+sleepTimer.remaining(SystemClock.elapsedRealtime()):0).put("error",error).put("stage",stage).put("recoveryAttempts",recovery.attempts()).put("waitingNetwork",waitingNetwork).put("failureStage",failureStage).put("errorCode",errorCode).put("receivedBytes",receivedBytes).put("totalBytes",totalBytes).put("resolveMs",resolveElapsedMs).put("startMs",startElapsedMs).put("audioPath",audioPath).put("readyMs",startupElapsedMs).put("attemptMs",loading&&attemptStarted>0?SystemClock.elapsedRealtime()-attemptStarted:startupElapsedMs);if(track!=null)d.put("track",track);snapshot=d.toString();}catch(Exception ignored){}}
     private void persist(){updateSnapshot();if(track!=null)getSharedPreferences("play_music",0).edit().putString("session",snapshot).apply();lastSave=SystemClock.elapsedRealtime();}
     @Override public void onTaskRemoved(Intent root){persist();super.onTaskRemoved(root);}
     @Override public void onDestroy(){persist();if(connectivity!=null&&connectivityCallback!=null)try{connectivity.unregisterNetworkCallback(connectivityCallback);}catch(Exception ignored){}main.removeCallbacksAndMessages(null);++generation;releasePlayer();network.shutdownNow();prefetchNetwork.shutdownNow();artworkNetwork.shutdownNow();if(audioManager!=null)audioManager.abandonAudioFocusRequest(focus);if(session!=null)session.release();try{unregisterReceiver(noisy);}catch(Exception ignored){}instance=null;super.onDestroy();}

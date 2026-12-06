@@ -65,7 +65,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         File dir=new File(context.getFilesDir(),"music");dir.mkdirs();wav(new File(dir,"instrumentation-tone.audio"));
         JSONObject track=new JSONObject().put("source","local").put("id","instrumentation-tone").put("title","Background playback test").put("artist","Play Music device check").put("duration",75);
         JSONObject data=new JSONObject().put("track",track).put("list",new JSONArray().put(track)).put("queue",new JSONArray()).put("position",5000);
-        runOnMainSync(()->PlaybackService.play(context,data));awaitPlaying();Thread.sleep(1500);
+        runOnMainSync(()->PlaybackService.play(context,data));awaitPlaying();check("offline".equals(state().optString("audioPath"))&&state().optLong("startMs")>0&&state().optLong("readyMs")>0,"Native startup timing missing");Thread.sleep(1500);
         NotificationManager manager=context.getSystemService(NotificationManager.class);mediaNotification(manager);
         PlaybackService.command("seek",new JSONObject().put("position",35000));long seekUntil=System.currentTimeMillis()+15000;while(state().optLong("position")<35000&&System.currentTimeMillis()<seekUntil)Thread.sleep(200);check(state().optLong("position")>=35000,"Could not play beyond 30 seconds: "+state());
         check(mediaNotification(manager).getNotification().extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)!=null,"Notification has no media session");

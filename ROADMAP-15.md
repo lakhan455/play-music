@@ -1,6 +1,6 @@
 # Next 15 major updates
 
-v1.24 implements priorities 1–4. Cloud sync requires the included SQL to be installed and live owner-isolation checks before production use. Priorities 5–15 remain proposed; existing playback/downloads are preserved.
+v1.24 implements priorities 1–4. Cloud sync requires the included SQL to be installed and live owner-isolation checks before production use. v1.25 adds one-tap saved-playlist downloads (up to 200 queued eligible songs), measured startup stages and a download storage manager. Remaining audio/platform/recommendation updates are still proposed.
 
 | Priority | Update | User benefit |
 | --- | --- | --- |

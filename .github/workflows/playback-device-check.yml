@@ -33,6 +33,7 @@ jobs:
       - name: Player regression checks
         run: |
           node --test tests/*.test.mjs
+          python3 scripts/check-downloads-jvm.py
           javac -d "$RUNNER_TEMP/sleep-check" app/src/main/java/in/mehfil/music/SleepTimer.java tests/SleepTimerCheck.java
           java -cp "$RUNNER_TEMP/sleep-check" SleepTimerCheck
       - name: Build device test
