@@ -1,10 +1,10 @@
-Play Music 1.25.0 — offline playlists, storage and playback timing
+Play Music 1.26.0 — ribbon logo and signed Android App Bundle
 
-- One-tap downloads for saved playlists and Liked Songs: eligible sources only, deduplicated durable queue (up to 200 pending songs), inline completion percentage, stream-only counts and approximate 64–320 kbps size range. No download modal or custom download notification. Failed source downloads can be retried; availability is checked by the source.
-- Storage manager separates saved downloads, unfinished downloads, imported native audio, temporary playback cache and device free space. Choose 100/250/500 MB or 1 GB download budget. Lowering the budget does not delete existing files. Remove individual offline copies explicitly; active playback files are protected. Clearing playback cache preserves offline downloads.
-- Transfer budget is enforced for known and unknown-length responses. Small budgets no longer reserve 80 MB for each small song. Range validators and exact resume checks remain.
-- Playback details expose cold-network/cache/offline path, resolution, ready and native player-start timings. These measure native request to player events, not exact speaker latency or guaranteed instant playback.
+- Replaced the old logo with the supplied ribbon/play identity in polished platinum silver. Applied to the adaptive launcher icon, system splash, login, app branding and playback fallback artwork. A new launcher resource name and safe padding avoid stale branding references and cropping.
+- Three raster finishes included: Platinum (installed), Ice Titanium and Mint Silver. The original supplied reference was used for generated finish edits; no text/corner sparkle in the final marks.
+- Added a signed Play-Music.aab for Play Console upload, alongside the directly installable Play-Music.apk. Both use the existing signing identity and version code 27. The AAB is not directly installable on a phone.
+- Reproducible external-toolchain build script generates APK and AAB from the same AAPT2 resources and compiled code. Private signing files remain outside the repository. Packaging is not Play Store submission or approval.
 
-Validation: 65 JavaScript tests; real Java queue/transfer tests with fake Android/network adapters (atomic batch validation, duplicate handling, enqueue during active transfer, non-destructive budget updates, known/unknown-length budget enforcement); responsive mocked UI checks. Publication requires exact-commit Android emulator tests, including offline startup metrics, native local-audio controls, screen-off/background playback and account playback reset.
+Validation: 65 JavaScript regression checks; production/instrumentation compilation; exact APK/AAB code and web-asset equality; original APK and AAB signing certificate; bundletool validation and signed universal APK generation; mocked login layout checks. Publication waits for exact-commit Android local-audio/background playback and current native login screenshot checks. Real Google OAuth, online songs and live Supabase sync are not certified by these tests.
 
-No real Google OAuth, live Supabase sync or all-catalog playback certification. Supabase sync still needs the owner's SQL setup described in supabase/README.md. Recommendations, crossfade, widgets and other unimplemented roadmap items remain pending. Imported/downloaded files are kept.
+Existing Library/download features are retained. Supabase sync setup remains described in supabase/README.md.

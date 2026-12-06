@@ -252,7 +252,7 @@ $('playerMore').onclick=()=>$('playerOptions').showModal();
 // The progress line reflects the current native or browser position.
 setInterval(()=>{const p=native?(nativeState.position||0)/1000:audio.currentTime,d=native?(nativeState.duration||0)/1000:audio.duration;const percent=Number.isFinite(d)&&d>0?Math.min(100,p/d*100):0;document.querySelector('.player').style.setProperty('--played',percent+'%');},500);
 
-$('playbackDetails').onclick=()=>{const s=nativeState;$('diagnosticText').textContent=native?['App: Play Music 1.25.0','Stage: '+(s.stage||'idle'),'Failure stage: '+(s.failureStage||'none'),'Code: '+(s.errorCode||'none'),'Received: '+(s.receivedBytes||0)+' / '+(s.totalBytes||0)+' bytes','Time: '+Math.round((s.attemptMs||0)/1000)+' seconds','Audio path: '+(s.audioPath||'not measured'),'Resolve: '+(s.resolveMs||0)+' ms','Ready: '+(s.readyMs||0)+' ms','Player start: '+(s.startMs||0)+' ms (native request to start command; not speaker latency)'].join('\n'):'Browser playback · '+(webPlaybackError||'No reported error');$('diagnosticsDialog').showModal();};
+$('playbackDetails').onclick=()=>{const s=nativeState;$('diagnosticText').textContent=native?['App: Play Music 1.26.0','Stage: '+(s.stage||'idle'),'Failure stage: '+(s.failureStage||'none'),'Code: '+(s.errorCode||'none'),'Received: '+(s.receivedBytes||0)+' / '+(s.totalBytes||0)+' bytes','Time: '+Math.round((s.attemptMs||0)/1000)+' seconds','Audio path: '+(s.audioPath||'not measured'),'Resolve: '+(s.resolveMs||0)+' ms','Ready: '+(s.readyMs||0)+' ms','Player start: '+(s.startMs||0)+' ms (native request to start command; not speaker latency)'].join('\n'):'Browser playback · '+(webPlaybackError||'No reported error');$('diagnosticsDialog').showModal();};
 
 
 async function accountStatus(){

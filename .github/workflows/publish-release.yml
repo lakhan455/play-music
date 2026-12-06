@@ -37,6 +37,9 @@ jobs:
           sdkmanager 'build-tools;36.0.0'
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs release/Mehfil-Music.apk > "$RUNNER_TEMP/apk-certificate.txt"
           python3 scripts/verify-release.py --certificate-file "$RUNNER_TEMP/apk-certificate.txt"
+          jarsigner -verify release/Play-Music.aab
+          keytool -printcert -jarfile release/Play-Music.aab > "$RUNNER_TEMP/aab-certificate.txt"
+          grep -i 'BA:E1:63:68:DD:EE:66:74:2D:DA:39:42:79:46:81:5A:B6:4C:25:A6:67:CD:A6:A5:10:28:34:3B:ED:16:41:45' "$RUNNER_TEMP/aab-certificate.txt"
       - name: Require passing native device check for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,6 +84,6 @@ jobs:
             echo 'Release tag already exists. Use a new version for different bytes.'
             exit 1
           fi
-          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/SHA256SUMS.txt release/Play-Music-login.png release/Play-Music-Screens.zip release/Device-validation.txt --target "$GITHUB_SHA" --title "Play Music $MUSIC_TAG" --notes-file release/notes.md --latest
+          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/Play-Music.aab branding/v126/01-platinum.png branding/v126/02-ice-titanium.png branding/v126/03-mint-silver.png release/SHA256SUMS.txt release/Play-Music-login.png release/Play-Music-Screens.zip release/Device-validation.txt --target "$GITHUB_SHA" --title "Play Music $MUSIC_TAG" --notes-file release/notes.md --latest
           echo '### Latest APK' >> "$GITHUB_STEP_SUMMARY"
           echo 'https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk' >> "$GITHUB_STEP_SUMMARY"
