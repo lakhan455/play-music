@@ -8,3 +8,5 @@ Play Music 1.26.0 — ribbon logo and signed Android App Bundle
 Validation: 65 JavaScript regression checks; production/instrumentation compilation; exact APK/AAB code and web-asset equality; original APK and AAB signing certificate; bundletool validation and signed universal APK generation; mocked login layout checks. Publication waits for exact-commit Android local-audio/background playback and current native login screenshot checks. Real Google OAuth, online songs and live Supabase sync are not certified by these tests.
 
 Existing Library/download features are retained. Supabase sync setup remains described in supabase/README.md.
+
+CI reliability: pinned the test-only JSON library with SHA-256 and upstream public-domain license, removing a rate-limited test download. App package bytes are unchanged by this CI repair.
