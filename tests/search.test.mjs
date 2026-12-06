@@ -37,3 +37,23 @@ test('typing a song sends one request after 600ms; fewer than 3 characters sends
  schedule('another');schedule.cancel();tick(600);assert.equal(calls,1);
  await assert.rejects(client.load('ab'),/three characters/);assert.equal(calls,1);
 });
+
+test('deadline also settles requests that ignore AbortSignal',async()=>{
+ const client=new SearchClient({timeout:15,fetcher:()=>new Promise(()=>{})});
+ await assert.rejects(client.load('hanging'),/Search took too long/);
+});
+
+test('YouTube results appear while music is slow; a failed provider does not erase them',async()=>{
+ const {UnifiedSearch}=await import('../web/public/search.mjs');const updates=[];
+ const client=new UnifiedSearch({timeout:20,fetcher:async url=>url.includes('/youtube/')?Response.json({tracks:[{id:'abcdefghijk',source:'youtube',title:'Only on YouTube',artist:'Singer'}]}):new Promise(()=>{})});
+ const result=await client.load('song',1,state=>updates.push(state));
+ assert.equal(updates[0].tracks[0].source,'youtube');assert.equal(updates[0].providers.catalog,'loading');
+ assert.equal(result.providers.catalog,'unavailable');assert.equal(result.tracks.length,1);
+});
+
+test('provider caches stay separate and pagination does not repeat YouTube requests',async()=>{
+ const {UnifiedSearch}=await import('../web/public/search.mjs');const urls=[];const storage=new Map();
+ const client=new UnifiedSearch({storage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},fetcher:async url=>{urls.push(url);return Response.json({tracks:[{id:url.includes('/youtube/')?'abcdefghijk':'1',source:url.includes('/youtube/')?'youtube':'saavn'}],hasMore:true});}});
+ const first=await client.load('song');assert.equal(first.tracks.length,2);await client.load('song',2);assert.equal(urls.filter(u=>u.includes('/youtube/')).length,1);
+ assert.equal(storage.size,3);
+});

@@ -1,0 +1,7 @@
+# Play Music 1.20.0
+
+Preserves imported files, downloads, playlists and existing providers. Adds 26 Home discovery choices covering Hindi, Punjabi, English, Korean/K-pop, Bhojpuri, Haryanvi, Rajasthani, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Bengali, Odia, Assamese, Urdu, Nepali, Japanese, Spanish, Arabic, French, Portuguese, All, Lofi and Remix. The selected choice persists. Existing JioSaavn, Audius and YouTube searches return independently; unavailable sources do not hide available matches. See all opens full search and pagination. These are discovery queries, not authoritative per-track language tags or a complete worldwide catalog. YouTube still uses its visible video player and remains stream-only.
+
+Replaces Recently added native select boxes in Library and saved collection views with compact text/icon buttons and an accessible bottom sort menu. Name sorting also orders saved artists. No dummy albums/podcasts or fake catalog entries are added.
+
+Validation: 44 JavaScript tests; browser checks with a mocked native bridge for language choices, Korean discovery, full search, preference persistence, compact sorting and grid navigation. Live JioSaavn catalog searches returned results for K-pop, Hindi hits, Punjabi hits and English hits (3 requested/results per query). Production/instrumentation compile and signed APK packaging checked. Physical Android testing is still pending. No claim of every song, every language or guaranteed playback.

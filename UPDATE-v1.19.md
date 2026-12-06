@@ -1,0 +1,9 @@
+# Play Music 1.19.0
+
+Download taps no longer open a popup. Song-row, player and song-menu buttons show animated inline progress and a percentage when total size is available; an indeterminate animation is used when the source does not supply a length. Successful completion updates the button and Library. Errors remain visible so failed downloads are not mistaken for success. Multiple requests queue in the current app session, duplicates are prevented, and the song menu can cancel active/queued requests. No separate download notification is added. Keep the app open until downloads finish: this is not a persistent Android background download service, and pending requests are not restored after process termination.
+
+Your Library has a compact profile/title/search/create header, filter chips, a searchable combined shelf, artwork list/two-column grid, Liked Songs, Downloads, playlists, imported audio and followed artists. Counts are real saved data. Existing playlists, likes and files are preserved.
+
+Playing a downloaded song from search uses the local file. Audio settings offer Auto (128 kbps target on metered/unknown networks; 320 on unmetered), High (320) and Data Saver (96). The closest eligible available JioSaavn stream is chosen; existing cache/download quality is retained. Next JioSaavn song preloads only on unmetered networks after the current cache fetch completes. Shuffle/repeat disable speculative prefetch; track changes cancel it. Availability and network speed still affect playback.
+
+Validation: 43 JavaScript tests, native quality-policy checks, production Java compilation, browser tests with a mocked native bridge for inline percentage/no popup, duplicate prevention, completion, local playback and Library grid/search/navigation. No physical Android or emulator playback test was available. Background process survival and real-phone notification behavior are not device-verified.

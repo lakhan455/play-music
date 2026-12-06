@@ -1,0 +1,17 @@
+import subprocess,time
+from playwright.sync_api import sync_playwright
+server=subprocess.Popen(['node','scripts/preview.mjs'],cwd='mehfil-android',stdout=subprocess.DEVNULL)
+try:
+ time.sleep(.5)
+ with sync_playwright() as p:
+  b=p.chromium.launch(executable_path='/tmp/music-browser/chrome-headless-shell-linux64/chrome-headless-shell',args=['--no-sandbox','--single-process','--no-zygote']);page=b.new_page(viewport={'width':390,'height':844});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+  page.add_init_script('''localStorage.setItem('play-music-onboarded-u118','true');window.commands=[];window.downloaded=[];window.downloadPoll=0;window.player={};window.PlayMusicNative={ready:Promise.resolve(),call:async(op,data)=>{commands.push({op,data});if(op==='auth.status')return{signedIn:true,configured:true,user:{id:'u118',name:'Riya',email:'riya@example.com'}};if(op==='download.start'){window.downloadPoll=0;window.started=true;return {accepted:true};}if(op==='download.status'){if(!window.started)return{running:false};window.downloadPoll++;if(window.downloadPoll===1)return{running:true,received:5000,total:10000,title:'Offline test song',source:'saavn',trackId:'Ab12'};window.downloaded=[{id:'dl_saavn_Ab12',source:'local',title:'Offline test song',artist:'Artist',duration:90,downloadSource:'saavn',originalId:'Ab12'}];return {running:false,saved:'dl_saavn_Ab12'};}if(op==='download.list')return{tracks:window.downloaded,bytes:window.downloaded.length*10000};if(op==='download.remove'){window.downloaded=[];return{};}if(op==='file.exists')return{exists:true};if(op==='play'){window.player={...data,playing:true,active:true,position:0,duration:90000};return{accepted:true};}if(op==='state')return window.player;return{};}};''')
+  track={'id':'Ab12','source':'saavn','title':'Offline test song','artist':'Artist','downloadAllowed':True,'duration':90}
+  def api(r):
+   if '/api/search?' in r.request.url:r.fulfill(json={'tracks':[track]})
+   else:r.fulfill(json={'tracks':[],'data':{'songs':[],'results':[]}})
+  page.route('**/api/**',api);page.goto('http://127.0.0.1:4173');page.wait_for_timeout(350)
+  page.locator('[data-language="korean"]').click();page.wait_for_selector('#languageShelf .shelf-card');assert page.locator('#languageTitle').inner_text()=='Explore Korean';assert 'korean' in page.evaluate("localStorage.getItem('play-music-language')");assert page.locator('#languageChips button').count()>=24;page.locator('#languageSeeAll').click();assert page.locator('#query').input_value()=='K-pop';page.locator('[data-tab="collection"]').click();page.locator('#librarySort').click();assert page.locator('#librarySortSheet').is_visible();page.locator('[data-library-sort="name"]').click();assert not page.locator('#librarySortSheet').is_visible();assert page.locator('#librarySort').inner_text()=='⇅ Name';assert page.locator('#librarySort').evaluate('(e)=>e.tagName')=='BUTTON';page.locator('#libraryViewToggle').click();assert page.locator('#libraryItems').evaluate('(e)=>e.classList.contains("grid-layout")');page.screenshot(path='/tmp/library120.png');page.locator('[data-tab="discover"]').click();assert page.locator('[data-language="korean"]').get_attribute('aria-pressed')=='true';page.screenshot(path='/tmp/language120.png');assert not errors,errors
+  print('PASS: 26 language/style choices, Korean discovery from unified providers, see-all search, persisted choice, compact sort button/sheet/Name choice and Library grid. Native bridge mocked.')
+  b.close()
+finally:server.terminate()

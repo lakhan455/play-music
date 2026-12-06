@@ -22,3 +22,17 @@ test('catalog pagination includes total and does not stop at the first 30 songs'
  await worker.fetch(new Request('https://music.test/api/search?q=pagination%20fixture&page=1'));assert.equal(calls.length,2);
  }finally{globalThis.fetch=original;}
 });
+
+test('discovery proxy only permits known collection routes and numeric IDs',async()=>{
+ const original=globalThis.fetch;let called='';globalThis.fetch=async url=>{called=String(url);return Response.json({success:true,data:{songs:[],total:0}});};
+ try{
+  let r=await worker.fetch(new Request('https://app.test/api/catalog?kind=artist&id=459320&page=1'));assert.equal(r.status,200);assert.ok(called.endsWith('/artists/459320/songs?page=1&sortBy=popularity&sortOrder=desc'));
+  called='';r=await worker.fetch(new Request('https://app.test/api/catalog?kind=artist&id=https://evil.test'));assert.equal(r.status,400);assert.equal(called,'');
+  r=await worker.fetch(new Request('https://app.test/api/catalog?kind=anything&id=1'));assert.equal(r.status,400);
+ }finally{globalThis.fetch=original;}
+});
+
+test('artist sorting is explicitly mapped and invalid sorting is rejected',async()=>{
+ const original=globalThis.fetch;let called='';globalThis.fetch=async url=>{called=String(url);return Response.json({success:true,data:{songs:[],total:0}});};
+ try{let r=await worker.fetch(new Request('https://app.test/api/catalog?kind=artist&id=459320&sort=latest'));assert.equal(r.status,200);assert.ok(called.endsWith('sortBy=latest&sortOrder=desc'));r=await worker.fetch(new Request('https://app.test/api/catalog?kind=artist&id=459320&sort=alphabetical'));assert.ok(called.endsWith('sortBy=alphabetical&sortOrder=asc'));r=await worker.fetch(new Request('https://app.test/api/catalog?kind=artist&id=459320&sort=invalid'));assert.equal(r.status,400);}finally{globalThis.fetch=original;}
+});

@@ -13,18 +13,24 @@ import java.util.concurrent.*;
 /** A message port handed only to our own HTTPS main document; no global JS interface. */
 public final class NativeTransport {
     private static final String ORIGIN="https://appassets.androidplatform.net";
-    private final Activity activity;private final WebView web;
+    private final Activity activity;private final WebView web;private final OfflineDownloads downloads;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final Map<String,FileOutputStream> imports=new HashMap<>();
     private final Map<String,Long> lengths=new HashMap<>();
     private WebMessagePort port;private boolean closed;
-    public NativeTransport(Activity activity,WebView web){this.activity=activity;this.web=web;}
+    public NativeTransport(Activity activity,WebView web){this.activity=activity;this.web=web;this.downloads=OfflineDownloads.get(activity);this.downloads.attach();}
     public void connect(){if(closed||web.getUrl()==null||!web.getUrl().startsWith(ORIGIN+"/"))return;
         if(port!=null)port.close();WebMessagePort[] pair=web.createWebMessageChannel();port=pair[0];
         port.setWebMessageCallback(new WebMessagePort.WebMessageCallback(){@Override public void onMessage(WebMessagePort source,WebMessage message){try{String raw=message.getData();if(raw==null||raw.length()>2*1024*1024)throw new Exception();JSONObject request=new JSONObject(raw);String id=request.getString("id"),op=request.getString("op");JSONObject data=request.optJSONObject("data");if(data==null)data=new JSONObject();if(!id.matches("[0-9]{1,12}"))return;handle(source,id,op,data);}catch(Exception ignored){}}});
         web.postWebMessage(new WebMessage("play-music-native-v1",new WebMessagePort[]{pair[1]}),Uri.parse(ORIGIN));
     }
     private void handle(WebMessagePort source,String id,String op,JSONObject data){try{
+        if("audio.settings".equals(op)){if(data.has("quality"))AudioSettings.set(data.getString("quality"));reply(source,id,new JSONObject().put("quality",AudioSettings.mode()).put("target",AudioSettings.target()),null);return;}
+        if(op.startsWith("download.")){JSONObject result=new JSONObject();switch(op){case "download.start":downloads.start(data.optString("source"),data.optString("id"));result.put("accepted",true);break;case "download.status":result=downloads.status();break;case "download.list":result=downloads.list();break;case "download.pause":downloads.pause();break;case "download.resume":downloads.resume();break;case "download.retry":downloads.retry();break;case "download.settings":downloads.wifi(data.optBoolean("wifiOnly"));break;case "download.cancel":if(data.has("id"))downloads.cancel(data.optString("source"),data.optString("id"));else downloads.cancel();result.put("cancelled",true);break;case "download.remove":downloads.remove(data.optString("id"));break;default:throw new IOException("Unknown download action");}reply(source,id,result,null);return;}
+        if("cache.stats".equals(op)||"cache.clear".equals(op)){io.execute(()->{try{AudioCache cache=new AudioCache(new File(activity.getCacheDir(),"audio-cache"));if("cache.clear".equals(op)){JSONObject track=PlaybackService.state(activity).optJSONObject("track");cache.clear(track!=null&&"saavn".equals(track.optString("source"))?track.optString("id"):"");}long[] usage=cache.usage();reply(source,id,new JSONObject().put("bytes",usage[0]).put("count",usage[1]).put("limit",AudioCache.MAX_CACHE),null);}catch(Exception e){reply(source,id,null,"Could not update audio cache");}});return;}
+        if(op.startsWith("auth.")){io.execute(()->{try{JSONObject r="auth.status".equals(op)?GoogleLogin.status(activity):"auth.start".equals(op)?GoogleLogin.start(activity):"auth.logout".equals(op)?GoogleLogin.logout(activity):null;if(r==null)throw new IOException("Unknown account action");reply(source,id,r,null);}catch(Exception e){reply(source,id,null,e.getMessage());}});return;}
+        if("share".equals(op)){String text=data.optString("text");if(text.isEmpty()||text.length()>2048)throw new IOException("Invalid share text");android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND);send.setType("text/plain");send.putExtra(android.content.Intent.EXTRA_TEXT,text);activity.startActivity(android.content.Intent.createChooser(send,"Share song"));reply(source,id,new JSONObject().put("shared",true),null);return;}
+        if("warm".equals(op)){reply(source,id,new JSONObject().put("accepted",false),null);return;}
         if("state".equals(op)){reply(source,id,PlaybackService.state(activity),null);return;}
         if("play".equals(op)){PlaybackService.validTrack(data.getJSONObject("track"));
             if(Build.VERSION.SDK_INT>=33&&activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!activity.getPreferences(0).getBoolean("notificationAsked",false)){activity.getPreferences(0).edit().putBoolean("notificationAsked",true).apply();activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},80);}

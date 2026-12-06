@@ -1,0 +1,5 @@
+// Discovery queries suggest music; they do not assert a track's language.
+export const musicLanguages=[
+ ['all','All',''],['hindi','Hindi','Hindi hits'],['punjabi','Punjabi','Punjabi hits'],['english','English','English hits'],['korean','Korean','K-pop'],['bhojpuri','Bhojpuri','Bhojpuri songs'],['haryanvi','Haryanvi','Haryanvi songs'],['rajasthani','Rajasthani','Rajasthani folk'],['tamil','Tamil','Tamil hits'],['telugu','Telugu','Telugu hits'],['kannada','Kannada','Kannada songs'],['malayalam','Malayalam','Malayalam songs'],['marathi','Marathi','Marathi songs'],['gujarati','Gujarati','Gujarati songs'],['bengali','Bengali','Bengali songs'],['odia','Odia','Odia songs'],['assamese','Assamese','Assamese songs'],['urdu','Urdu','Urdu songs'],['nepali','Nepali','Nepali songs'],['japanese','Japanese','Japanese songs'],['spanish','Spanish','Spanish hits'],['arabic','Arabic','Arabic songs'],['french','French','French songs'],['portuguese','Portuguese','Portuguese songs'],['lofi','Lofi','lofi'],['remix','Remix','remix']
+].map(([id,name,query])=>({id,name,query}));
+export function languageChoice(id){return musicLanguages.find(x=>x.id===id)||musicLanguages[0];}

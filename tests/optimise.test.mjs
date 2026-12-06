@@ -1,0 +1,8 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mixTracks,loadArtistGroups,filterTracks,artistSignature} from '../web/public/optimise.mjs';
+const t=id=>({id,source:'saavn',title:id,artist:'Artist'});
+test('artist mix interleaves artists and removes shared songs',()=>{assert.deepEqual(mixTracks([[t('a'),t('same'),t('c')],[t('b'),t('same'),t('d')]]).map(t=>t.id),['a','b','same','c','d']);assert.equal(mixTracks([[t('a'),t('b')]],1).length,1);});
+test('artist loads are bounded, incremental and survive one failing singer',async()=>{let active=0,max=0;const updates=[];const artists=Array.from({length:7},(_,i)=>({id:String(i)}));const result=await loadArtistGroups(artists,async a=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,2));active--;if(a.id==='2')throw Error('unavailable');return{tracks:[t(a.id)]};},{concurrency:3,onUpdate:d=>updates.push(d.completed)});assert.equal(max,3);assert.equal(result.groups.filter(g=>g.length).length,6);assert.equal(result.errors.length,1);assert.deepEqual(updates,[1,2,3,4,5,6,7]);});
+test('cancelled mix does not publish stale results',async()=>{const controller=new AbortController();let updates=0;await loadArtistGroups([{id:'1'}],async()=>{controller.abort();return {tracks:[t('a')]};},{signal:controller.signal,onUpdate:()=>updates++});assert.equal(updates,0);});
+test('loaded-song filter is a view; selection signature preserves chosen order',()=>{const songs=[t('Hello'),t('Goodbye')];assert.equal(filterTracks(songs,'hello')[0].id,'Hello');assert.equal(songs.length,2);assert.equal(artistSignature([{id:'2'},{id:'1'}]),'2|1');});

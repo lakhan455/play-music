@@ -16,44 +16,71 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JavaScript regression checks
+        run: npm test
       - name: Set up Android verification tools
         uses: android-actions/setup-android@v4
         with:
           log-accepted-android-sdk-licenses: false
-      - name: Verify signed APK
+      - name: Verify prepared APK and source manifest
         run: |
           sdkmanager 'build-tools;36.0.0'
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs release/Mehfil-Music.apk > "$RUNNER_TEMP/apk-certificate.txt"
           python3 scripts/verify-release.py --certificate-file "$RUNNER_TEMP/apk-certificate.txt"
-      - name: Download verified screen captures
+      - name: Require passing native device check for this exact commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          SCREEN_RUN=$(python3 -c 'import json;print(json.load(open("release/metadata.json"))["screen_run_id"])')
-          gh run view "$SCREEN_RUN" --json conclusion,headSha > "$RUNNER_TEMP/screen-run.json"
-          python3 - "$RUNNER_TEMP/screen-run.json" <<'PYTHON'
-          import json,sys
-          run=json.load(open(sys.argv[1]));metadata=json.load(open('release/metadata.json'))
-          assert run['conclusion']=='success', 'Screen verification run did not pass'
-          assert run['headSha']==metadata['screen_source_sha'], 'Screen captures do not match the verified source'
+          for attempt in $(seq 1 150); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/playback-device-check.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=5" > "$RUNNER_TEMP/device-runs.json"
+            STATE=$(python3 - "$RUNNER_TEMP/device-runs.json" <<'PYTHON'
+          import json,os,sys
+          runs=[r for r in json.load(open(sys.argv[1])).get('workflow_runs',[]) if r['head_sha']==os.environ['GITHUB_SHA']]
+          if not runs: print('waiting')
+          else:
+              r=max(runs,key=lambda r:r['id'])
+              print(('success:'+str(r['id'])) if r['conclusion']=='success' else 'failed' if r['status']=='completed' else 'waiting')
           PYTHON
-          gh run download "$SCREEN_RUN" --name Play-Music-screen-previews --dir "$RUNNER_TEMP/screen-previews"
-          python3 scripts/package-screen-previews.py "$RUNNER_TEMP/screen-previews" release/Play-Music-Screens.zip
+            )
+            if [[ "$STATE" == success:* ]]; then
+              DEVICE_RUN=${STATE#success:}
+              gh run download "$DEVICE_RUN" --name Play-Music-screen-previews --dir "$RUNNER_TEMP/current-screens"
+              gh run download "$DEVICE_RUN" --name Play-Music-device-evidence --dir "$RUNNER_TEMP/current-evidence"
+              test -s "$RUNNER_TEMP/current-screens/login-native.png"
+              grep 'PLAY_MUSIC_SMOKE_OK' "$RUNNER_TEMP/current-evidence/device-smoke.txt"
+              cp "$RUNNER_TEMP/current-screens/login-native.png" release/Play-Music-login.png
+              cp "$RUNNER_TEMP/current-evidence/device-smoke.txt" release/Device-validation.txt
+              python3 - <<'PYTHON'
+          import zipfile
+          with zipfile.ZipFile('release/Play-Music-Screens.zip','w',zipfile.ZIP_DEFLATED) as z:
+              z.write('release/Play-Music-login.png','Play-Music-login.png')
+              z.writestr('README.txt','Current signed-out login screen from the Android emulator. Native local-audio tests passed for this source commit. Real Google OAuth, online catalog playback and physical-phone behaviour are not certified by this capture.\n')
+          PYTHON
+              break
+            fi
+            if [ "$STATE" = failed ]; then echo 'Current device checks failed; release blocked.'; exit 1; fi
+            sleep 10
+          done
+          test -s release/Play-Music-login.png
       - name: Publish APK for direct download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           MUSIC_TAG=$(python3 -c 'import json;print(json.load(open("release/metadata.json"))["tag"])')
           if gh release view "$MUSIC_TAG" >/dev/null 2>&1; then
-            echo 'Release tag already exists. Bump the version to publish a different APK.'
+            echo 'Release tag already exists. Use a new version for different bytes.'
             exit 1
           fi
-          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/SHA256SUMS.txt release/Play-Music-Screens.zip --target "$GITHUB_SHA" --title "Play Music $MUSIC_TAG" --notes-file release/notes.md --latest
-          echo '### Direct APK download' >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/SHA256SUMS.txt release/Play-Music-login.png release/Play-Music-Screens.zip release/Device-validation.txt --target "$GITHUB_SHA" --title "Play Music $MUSIC_TAG" --notes-file release/notes.md --latest
+          echo '### Latest APK' >> "$GITHUB_STEP_SUMMARY"
           echo 'https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk' >> "$GITHUB_STEP_SUMMARY"

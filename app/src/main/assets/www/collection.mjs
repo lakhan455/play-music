@@ -3,9 +3,11 @@ export const trackKey=t=>`${t.source}:${t.id}`;
 const bounded=(s,n)=>typeof s==='string'&&s.length<=n;
 function url(value,hosts){if(!value)return null;try{const u=new URL(value);return u.protocol==='https:'&&hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h))?u.href:null;}catch{return null;}}
 export function cleanTrack(t){
- if(!t||!['saavn','preview','local'].includes(t.source)||!bounded(t.id,100)||!t.id||!bounded(t.title,500)||!bounded(t.artist,500))throw Error('The backup contains an invalid song.');
+ if(!t||!['saavn','preview','local','youtube','audius'].includes(t.source)||!bounded(t.id,100)||!t.id||!bounded(t.title,500)||!bounded(t.artist,500))throw Error('The backup contains an invalid song.');
  if(t.source==='saavn'&&!/^[\w-]{1,50}$/.test(t.id))throw Error('Invalid catalog song ID.');
- const result={id:t.id,source:t.source,title:t.title,artist:t.artist,album:bounded(t.album,500)?t.album:'',duration:Number.isFinite(t.duration)&&t.duration>=0&&t.duration<86400?t.duration:0,image:url(t.image,['saavncdn.com','mzstatic.com'])};
+ if(t.source==='audius'&&!/^[A-Za-z0-9_-]{1,100}$/.test(t.id))throw Error('Invalid Audius track ID.');
+ if(t.source==='youtube'&&!/^[A-Za-z0-9_-]{11}$/.test(t.id))throw Error('Invalid YouTube video ID.');
+ const result={id:t.id,source:t.source,title:t.title,artist:t.artist,album:bounded(t.album,500)?t.album:'',duration:Number.isFinite(t.duration)&&t.duration>=0&&t.duration<86400?t.duration:0,image:url(t.image,['saavncdn.com','mzstatic.com','i.ytimg.com'])};
  if(t.source==='preview'){result.preview=url(t.preview,['itunes.apple.com','mzstatic.com']);if(!result.preview)throw Error('Unrecognised preview source in backup.');}
  return result;
 }
