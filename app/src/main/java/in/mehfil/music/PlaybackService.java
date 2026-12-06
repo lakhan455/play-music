@@ -56,6 +56,7 @@ public final class PlaybackService extends Service {
             saved.put("active",false).put("playing",false).put("loading",false).put("restored",true).put("sleepMode","off").put("sleepDeadline",0).put("error","");return saved;
         }catch(Exception e){return new JSONObject();}
     }
+    public static void resetAccount(Context c,String owner){PlaybackService s=instance;if(s!=null){s.stopPlayback();s.track=null;s.queue=new JSONArray();s.order=new JSONArray();s.snapshot="{}";}pendingPlay=null;c.getSharedPreferences("play_music",0).edit().remove("session").putString("owner",owner).commit();}
     public static void command(String action,JSONObject data){PlaybackService s=instance;if(s!=null)s.main.post(()->s.dispatch(action,data));}
     @Override public void onCreate(){super.onCreate();AudioSettings.init(this);instance=this;audioCache=new AudioCache(new File(getCacheDir(),"audio-cache"));
         NotificationChannel channel=new NotificationChannel(CHANNEL,"Music playback",NotificationManager.IMPORTANCE_LOW);channel.setSound(null,null);channel.setShowBadge(false);channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);getSystemService(NotificationManager.class).createNotificationChannel(channel);

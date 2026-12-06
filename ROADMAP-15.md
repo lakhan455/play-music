@@ -1,6 +1,6 @@
 # Next 15 major updates
 
-These are proposed next steps, separate from the implemented v1.23 login/release update. Existing playback/downloads and the v1.22 feature set remain.
+v1.24 implements priorities 1–4. Cloud sync requires the included SQL to be installed and live owner-isolation checks before production use. Priorities 5–15 remain proposed; existing playback/downloads are preserved.
 
 | Priority | Update | User benefit |
 | --- | --- | --- |

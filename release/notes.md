@@ -1,10 +1,10 @@
-Play Music v1.23.0
+Play Music 1.24.0 — account collections and optional sync
 
-- Refined Google-first login with the approved logo, clearer typography, branded Google button, busy/error/retry states and browser-return recovery. Artist onboarding stays required.
-- Consolidates the v1.8–v1.22 feature set into the public GitHub source: language discovery, parallel search, metadata-reviewed alternatives, native recovery, durable downloads, personal Home/radio, lyrics, Library/queue controls and preference backup.
-- Keeps the original package/signing certificate. Install Play-Music.apk as an update without uninstalling. Existing collections and files stay on the device.
-- The stable latest-download link now follows this published release.
+- Account-scoped likes, playlists, history, queue and preferences. Explicit old-device import merges safely and retains original data; imported/downloaded audio remains device-wide.
+- Optional manual Supabase collection merge, native-only session tokens, revision conflicts and stale-account response protection. Owner-only SQL is included in supabase/library-sync.sql. The database must be set up before sync works; real database/RLS and Google OAuth are not certified by mocked checks.
+- In-app stable GitHub update check with numeric version comparison, expected repository/APK validation and explicit release-page opening. Android retains control of installation/signature verification.
+- Source dashboard shows observed search-provider states and native playback failure information; no fabricated uptime or all-songs guarantee.
 
-The release gate checks APK hash, original certificate, bundled web assets and matching source manifest, and requires native emulator checks for this exact source commit. Native tests use generated local audio and a signed-out login capture; they do not certify real Google OAuth, online catalog playback or physical phones. See Device-validation.txt for the actual emulator result.
+Validation: 63 JavaScript checks; responsive mocked account/login UI checks; production and instrumentation Java compilation. Release publication requires the exact-commit native emulator local-audio smoke workflow. Real catalog availability, Google OAuth, live Supabase writes and physical phone behaviour still require user/device validation.
 
-Source availability and download permissions apply. YouTube remains a visible video player, not a native audio/download bridge. Android may delay background work. Cloud sync is not enabled. ROADMAP-15.md lists proposed next features, not completed additions.
+Cloud merge is manual and additive: local deletions do not propagate; simultaneous edits stay local for the next sync. No audio-file or credential upload. Roadmap items 5–15 remain proposed.

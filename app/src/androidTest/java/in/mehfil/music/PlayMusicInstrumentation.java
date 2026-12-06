@@ -24,7 +24,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
     private void le(DataOutputStream out,int value)throws Exception{out.writeInt(Integer.reverseBytes(value));}
     private WebView web(View v){if(v instanceof WebView)return (WebView)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WebView found=web(g.getChildAt(i));if(found!=null)return found;}}return null;}
     private String js(WebView w,String script)throws Exception{CountDownLatch done=new CountDownLatch(1);String[] value={null};runOnMainSync(()->w.evaluateJavascript(script,result->{value[0]=result;done.countDown();}));if(!done.await(10,TimeUnit.SECONDS))throw new AssertionError("Player UI script timed out");return value[0];}
-    private void awaitUI(WebView w,String condition)throws Exception{long until=System.currentTimeMillis()+15000;while(System.currentTimeMillis()<until){if("true".equals(js(w,condition)))return;Thread.sleep(250);}throw new AssertionError("Player UI did not reach: "+condition+"; browser="+js(w,"navigator.userAgent")+"; visible="+js(w,"document.body.innerText.slice(0,1600)")+"; favourites="+js(w,"localStorage.getItem('mehfil-favourites')"));}
+    private void awaitUI(WebView w,String condition)throws Exception{long until=System.currentTimeMillis()+15000;while(System.currentTimeMillis()<until){if("true".equals(js(w,condition)))return;Thread.sleep(250);}throw new AssertionError("Player UI did not reach: "+condition+"; browser="+js(w,"navigator.userAgent")+"; visible="+js(w,"document.body.innerText.slice(0,1600)"));}
     private void reloadUI(WebView w)throws Exception{
         String marker="load"+System.nanoTime();js(w,"document.body.dataset.uiSmoke="+JSONObject.quote(marker)+";true");runOnMainSync(()->w.reload());
         awaitUI(w,"!!document.body && document.body.dataset.uiSmoke!=="+JSONObject.quote(marker)+" && !!document.querySelector('[data-view=favourites]') && document.querySelector('[data-view=favourites]').onclick!==null");
@@ -34,7 +34,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         awaitUI(w,"!!document.querySelector('#nowLike') && !document.querySelector('#nowLike').disabled && document.querySelector('[data-view=favourites]').onclick!==null");
         js(w,"document.querySelector('[data-tab=collection]').click();true");awaitUI(w,"!document.querySelector('#libraryTools').hidden");
         js(w,"if(document.querySelector('#nowLike').getAttribute('aria-pressed')!=='true')document.querySelector('#nowLike').click();true");
-        awaitUI(w,"JSON.parse(localStorage.getItem('mehfil-favourites')||'[]').some(t=>t.id==='instrumentation-tone')");
+        awaitUI(w,"JSON.parse(localStorage.getItem('play-music-account:'+encodeURIComponent("+JSONObject.quote(GoogleLogin.status(activity).getJSONObject("user").getString("id"))+")+':mehfil-favourites')||'[]').some(t=>t.id==='instrumentation-tone')");
         reloadUI(w);
         awaitUI(w,"document.querySelector('#nowLike').getAttribute('aria-pressed')==='true'");
         js(w,"document.querySelector('[data-view=favourites]').click();true");
@@ -44,7 +44,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         js(w,"document.querySelector('#expandedAddPlaylist').click();true");awaitUI(w,"document.querySelector('#addPlaylistDialog').open");
         js(w,"document.querySelector('#createForSong').click();true");awaitUI(w,"document.querySelector('#playlistDialog').open");
         js(w,"document.querySelector('#playlistName').value='Device test playlist';document.querySelector('#playlistForm').requestSubmit();true");
-        awaitUI(w,"!document.querySelector('#playlistDialog').open && JSON.parse(localStorage.getItem('mehfil-playlists')).some(p=>p.name==='Device test playlist'&&p.tracks.some(t=>t.id==='instrumentation-tone'))");
+        awaitUI(w,"!document.querySelector('#playlistDialog').open && JSON.parse(localStorage.getItem('play-music-account:'+encodeURIComponent("+JSONObject.quote(GoogleLogin.status(activity).getJSONObject("user").getString("id"))+")+':mehfil-playlists')).some(p=>p.name==='Device test playlist'&&p.tracks.some(t=>t.id==='instrumentation-tone'))");
         reloadUI(w);
         js(w,"document.querySelector('[data-view=playlists]').click();true");awaitUI(w,"document.querySelector('#playlistCards').textContent.includes('Device test playlist')");
         check("true".equals(js(w,"!!document.querySelector('#expandedShuffle') && !!document.querySelector('#expandedRepeat') && !!document.querySelector('#expandedVolume')")),"Expanded player controls missing");
@@ -60,7 +60,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
     private void closeDialogs(WebView w)throws Exception{js(w,"document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.scrollTo(0,0);true");}
     private JSONObject jsonPlay(JSONObject track,JSONArray songs){try{return new JSONObject().put("track",track).put("list",songs).put("queue",songs).put("position",15000);}catch(Exception e){throw new IllegalStateException(e);}}
     @Override public void onStart(){Bundle result=new Bundle();try{
-        Context context=getTargetContext();Intent launch=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);activity=startActivitySync(launch);waitForIdleSync();
+        check(AccountServices.newer("1.25.0","1.24.0")&&!AccountServices.newer("1.9.0","1.24.0")&&!AccountServices.newer("bad","1.24.0"),"Update version comparison failed");Context context=getTargetContext();Intent launch=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);activity=startActivitySync(launch);waitForIdleSync();
         if(!nativeOnly)check(GoogleLogin.status(activity).optBoolean("signedIn"),"Sign in with Google and complete singer onboarding before running device smoke tests.");else{WebView login=web(activity.findViewById(android.R.id.content));check(login!=null,"Missing login WebView");awaitUI(login,"document.querySelector('#welcomeScreen')?.open && !!document.querySelector('#loginTitle') && !!document.querySelector('#welcomeGoogle')");check("true".equals(js(login,"!document.querySelector('#welcomeScreen').querySelector('input[type=password]')")),"App must not collect Google passwords");awaitUI(login,"!document.querySelector('#welcomeGoogle').disabled || /unavailable|Could not/.test(document.querySelector('#welcomeStatus').textContent)");capture("login-native");}
         File dir=new File(context.getFilesDir(),"music");dir.mkdirs();wav(new File(dir,"instrumentation-tone.audio"));
         JSONObject track=new JSONObject().put("source","local").put("id","instrumentation-tone").put("title","Background playback test").put("artist","Play Music device check").put("duration",75);
@@ -94,6 +94,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         JSONObject cachedData=new JSONObject().put("track",cachedTrack).put("list",new JSONArray().put(cachedTrack)).put("queue",new JSONArray());
         runOnMainSync(()->PlaybackService.play(context,cachedData));awaitPlaying();check("ready".equals(state().optString("stage")),"Cached audio did not become ready: "+state());check(state().optString("errorCode").isEmpty(),"Cached playback reported an error");
         PlaybackService.command("stop",new JSONObject());Thread.sleep(500);cacheFile.delete();
+        if(nativeOnly){runOnMainSync(()->PlaybackService.resetAccount(context,"test-account-B"));Thread.sleep(400);check(!state().has("track"),"Account switch retained previous playback metadata");}
         result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers and native cache. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
     }catch(Throwable e){StringWriter detail=new StringWriter();e.printStackTrace(new PrintWriter(detail));result.putString("stream","PLAY_MUSIC_SMOKE_FAILED: "+detail.toString()+"\n");finish(Activity.RESULT_CANCELED,result);}}
 }

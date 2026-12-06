@@ -65,3 +65,4 @@ body.library-active main{background:#101010}#audioQuality{width:100%;padding:12p
 @media(max-height:720px){.welcome-screen{padding-top:18px!important}.login-shell{gap:18px;min-height:640px}.login-mark{width:66px;height:66px;margin-bottom:19px}.welcome-screen #loginTitle{font-size:39px}.login-perks{margin-top:16px}.login-intro{padding-top:0}}
 @media(prefers-reduced-motion:reduce){.login-spinner{animation:none}.welcome-screen #welcomeGoogle{transition:none}}
 #loginTitle:focus{outline:none}
+.account-tools{border-top:1px solid #ffffff18;margin-top:20px;padding-top:8px;display:grid;gap:8px}.account-tools h3{font-size:16px;margin:16px 0 0}.account-tools p{font-size:13px;color:#b5bcb9;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}#healthText{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 system-ui}#accountDialog{max-height:88dvh;overflow:auto}

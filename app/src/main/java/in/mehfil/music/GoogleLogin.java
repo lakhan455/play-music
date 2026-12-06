@@ -42,6 +42,7 @@ public final class GoogleLogin {
    return result.put("signedIn",true).put("user",session.getJSONObject("user"));
   }return result;
  }}
+ static JSONObject cloudSession(Activity a,String owner)throws Exception {synchronized(lock){JSONObject status=status(a);if(!status.optBoolean("signedIn")||status.optBoolean("offline"))throw new IOException("Connect and sign in before syncing.");JSONObject session=new JSONObject(TokenVault.get(a,SESSION));if(!session.getJSONObject("user").getString("id").equals(owner))throw new IOException("Account changed. Reopen your account before syncing.");return session;}}
  public static JSONObject start(Activity a)throws Exception {synchronized(lock){
   String verifier=random();TokenVault.put(a,PENDING,new JSONObject().put("verifier",verifier).put("time",System.currentTimeMillis()).toString());
   Uri url=Uri.parse(BASE+"/authorize").buildUpon().appendQueryParameter("provider","google").appendQueryParameter("redirect_to",REDIRECT).appendQueryParameter("code_challenge",challenge(verifier)).appendQueryParameter("code_challenge_method","s256").appendQueryParameter("prompt","select_account").build();

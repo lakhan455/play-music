@@ -1,7 +1,7 @@
 {
-  "tag": "v1.23.0",
-  "version_code": 24,
-  "sha256": "a8714660344298d51ca81d9563e7893f13c1f01c8f34cd9df5dbdc2d9d9eec30",
+  "tag": "v1.24.0",
+  "version_code": 25,
+  "sha256": "75574abdd46e2dc2a6cf2457667d858a5ff90237be83a91473ff4ceebcd05b00",
   "signer_sha256": "bae16368ddee66742dda39427946815ab64c25a667cda6a51028343bed164145",
-  "source_manifest_sha256": "25f2f7a1bdbcfec4dd50c504f0c9b89258fec5e0c093266fb13bc2fbde681e8f"
+  "source_manifest_sha256": "5ea647a420376ee954e7bd817a7e95f8ce4cb38fa2c6c1172f03379883297085"
 }
