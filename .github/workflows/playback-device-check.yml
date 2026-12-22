@@ -39,7 +39,7 @@ jobs:
           java -cp "$RUNNER_TEMP/sleep-check" SleepTimerCheck
       - name: Verify Listening Room UI
         run: |
-          python3 -m pip install playwright==1.51.1
+          python3 -m pip install playwright==1.62.0
           if command -v google-chrome >/dev/null; then
             export PLAY_MUSIC_BROWSER=$(command -v google-chrome)
           else
