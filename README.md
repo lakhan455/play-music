@@ -1,3 +1,9 @@
+## 1.28.0 — Listening Room
+
+Distinct ink/copper Home, Library and player design. Downloads contains completed saved songs with play/delete only. Original provider IDs prefer their saved device copy without waiting for network workers; online audio goes directly to Android MediaPlayer rather than a whole-file cache transfer. High quality is the default on new installs; existing choices stay intact. Actual online startup still depends on source/network availability.
+
+YouTube remains a visible official video player. Find an audio recording searches separate music sources; it does not extract YouTube audio or promise every YouTube song as MP3. Phonk and Funk discovery are included. Downloaded codecs are preserved as supplied; renaming a file is not MP3 conversion.
+
 ## 1.27.0 update
 
 Offline downloads use free phone storage without an app quota or song-count cap. Existing downloads remain in app-private device storage (uninstall/clear-data removes them). Library and storage management can delete each saved song. Saved Google sessions restore before sign-in UI; invalid/revoked sessions still require login. Downloads remain subject to source eligibility, free storage and transfer safeguards.

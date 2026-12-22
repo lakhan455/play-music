@@ -37,6 +37,20 @@ jobs:
           python3 scripts/check-auth-jvm.py
           javac -d "$RUNNER_TEMP/sleep-check" app/src/main/java/in/mehfil/music/SleepTimer.java tests/SleepTimerCheck.java
           java -cp "$RUNNER_TEMP/sleep-check" SleepTimerCheck
+      - name: Verify Listening Room UI
+        run: |
+          python3 -m pip install playwright==1.51.1
+          if command -v google-chrome >/dev/null; then
+            export PLAY_MUSIC_BROWSER=$(command -v google-chrome)
+          else
+            python3 -m playwright install --with-deps chromium
+          fi
+          python3 scripts/check-studio-v128.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Play-Music-UI-previews
+          path: build/studio-previews/*.png
+          retention-days: 30
       - name: Build device test
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable emulator acceleration

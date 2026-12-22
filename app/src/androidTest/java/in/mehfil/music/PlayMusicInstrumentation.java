@@ -107,12 +107,31 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         String savedId="dl_saavn_deviceDelete";File savedAudio=new File(dir,savedId+".audio");wav(savedAudio);
         JSONObject downloaded=new JSONObject().put("source","local").put("id",savedId).put("downloadSource","saavn").put("originalId","deviceDelete").put("title","Deletion fixture").put("duration",75);
         context.getSharedPreferences("offline_downloads",0).edit().putString(savedId,downloaded.toString()).commit();
+        WebView downloadWeb=web(activity.findViewById(android.R.id.content));
+        if(nativeOnly){
+            js(downloadWeb,"document.querySelector('[data-view=offline]').click();true");
+            awaitUI(downloadWeb,"document.body.classList.contains('downloads-view') && document.querySelectorAll('#tracks .track').length===1");
+            check("true".equals(js(downloadWeb,"!document.querySelector('#downloadManager') && !document.querySelector('#pauseDownloads') && !document.querySelector('#wifiDownloads') && document.querySelectorAll('#tracks .track>button').length===2")),"Downloads contains queue controls or extra song buttons");capture("downloads-native");
+        }
+        // Saturating both network workers must not delay a saved original-provider track.
+        java.lang.reflect.Field poolField=PlaybackService.class.getDeclaredField("network");poolField.setAccessible(true);
+        // Start a player instance first, then hold its network workers while switching to saved audio.
         runOnMainSync(()->PlaybackService.play(context,jsonPlay(downloaded,new JSONArray().put(downloaded))));awaitPlaying();
+        ExecutorService workers=(ExecutorService)poolField.get(PlaybackService.instance);CountDownLatch occupied=new CountDownLatch(2),releaseWorkers=new CountDownLatch(1);
+        for(int i=0;i<2;i++)workers.execute(()->{occupied.countDown();try{releaseWorkers.await(30,TimeUnit.SECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}});
+        check(occupied.await(3,TimeUnit.SECONDS),"Could not hold network workers for offline test");
+        JSONObject originalProvider=new JSONObject(downloaded.toString()).put("source","saavn").put("id","deviceDelete");
+        try{runOnMainSync(()->PlaybackService.play(context,jsonPlay(originalProvider,new JSONArray().put(originalProvider))));
+            long offlineDeadline=System.currentTimeMillis()+8000;boolean originalPlaying=false;
+            while(System.currentTimeMillis()<offlineDeadline){JSONObject now=state(),chosen=now.optJSONObject("track");if(now.optBoolean("playing")&&chosen!=null&&"saavn".equals(chosen.optString("source"))&&"deviceDelete".equals(chosen.optString("id"))){originalPlaying=true;break;}Thread.sleep(100);}
+            check(originalPlaying&&"offline".equals(state().optString("audioPath"))&&state().optLong("readyMs")<5000,"Saved playback waited for a network worker: "+state());result.putString("offlineReadyMs",String.valueOf(state().optLong("readyMs")));
+        }finally{releaseWorkers.countDown();}
+
         java.util.concurrent.atomic.AtomicReference<Exception> deleteError=new java.util.concurrent.atomic.AtomicReference<>();
         runOnMainSync(()->{try{OfflineDownloads.get(context).remove(savedId);}catch(Exception e){deleteError.set(e);}});
         check(deleteError.get()==null&&!savedAudio.exists()&&!context.getSharedPreferences("offline_downloads",0).contains(savedId),"Downloaded audio/metadata deletion failed: "+deleteError.get());
         check(!state().optBoolean("playing")&&!state().has("track"),"Deleted download still selected or playing");
         if(nativeOnly){runOnMainSync(()->PlaybackService.resetAccount(context,"test-account-B"));Thread.sleep(400);check(!state().has("track"),"Account switch retained previous playback metadata");}
-        result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers, native cache, saved-session reopen and deletion of playing downloaded audio. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
+        result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers, native cache, saved-session reopen, clean Downloads, offline playback while both network workers are blocked and deletion of playing downloaded audio. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
     }catch(Throwable e){StringWriter detail=new StringWriter();e.printStackTrace(new PrintWriter(detail));result.putString("stream","PLAY_MUSIC_SMOKE_FAILED: "+detail.toString()+"\n");finish(Activity.RESULT_CANCELED,result);}}
 }
