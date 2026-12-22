@@ -1,12 +1,11 @@
-Play Music 1.26.0 — ribbon logo and signed Android App Bundle
+Play Music 1.27.0 (version code 28)
 
-- Replaced the old logo with the supplied ribbon/play identity in polished platinum silver. Applied to the adaptive launcher icon, system splash, login, app branding and playback fallback artwork. A new launcher resource name and safe padding avoid stale branding references and cropping.
-- Three raster finishes included: Platinum (installed), Ice Titanium and Mint Silver. The original supplied reference was used for generated finish edits; no text/corner sparkle in the final marks.
-- Added a signed Play-Music.aab for Play Console upload, alongside the directly installable Play-Music.apk. Both use the existing signing identity and version code 27. The AAB is not directly installable on a phone.
-- Reproducible external-toolchain build script generates APK and AAB from the same AAPT2 resources and compiled code. Private signing files remain outside the repository. Packaging is not Play Store submission or approval.
+- Keep offline downloads on this phone without the former 500 MB app quota or 200-song queue cap. Free phone storage is still required; individual transfer and source eligibility checks remain.
+- Recover downloads blocked by the old quota and allow failed songs to be retried.
+- Delete individual downloads from Library or storage management, including the currently playing offline song (playback stops).
+- Restore a saved Google session before showing the login screen and refresh in the background. Save rotated refresh credentials before a separate profile request can fail.
+- Allow more time for download metadata when the catalog service is waking up.
 
-Validation: 65 JavaScript regression checks; production/instrumentation compilation; exact APK/AAB code and web-asset equality; original APK and AAB signing certificate; bundletool validation and signed universal APK generation; mocked login layout checks. Publication waits for exact-commit Android local-audio/background playback and current native login screenshot checks. Real Google OAuth, online songs and live Supabase sync are not certified by these tests.
+Signed with the existing app key. Existing offline files and account collections are retained when installed as an update. Logout, revoked sessions, cleared app data or reinstalling may require sign-in again.
 
-Existing Library/download features are retained. Supabase sync setup remains described in supabase/README.md.
-
-CI reliability: pinned the test-only JSON library with SHA-256 and upstream public-domain license, removing a rate-limited test download. App package bytes are unchanged by this CI repair.
+Validation: JavaScript regressions, real download/session controllers with deterministic network adapters, prepared APK/AAB source and signing checks, plus the exact-commit Android device workflow. See attached Device-validation.txt for the device result. Generated audio and synthetic account fixtures do not certify real Google sign-in, provider availability or every tester's phone.

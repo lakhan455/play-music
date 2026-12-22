@@ -1,3 +1,7 @@
+## 1.27.0 update
+
+Offline downloads use free phone storage without an app quota or song-count cap. Existing downloads remain in app-private device storage (uninstall/clear-data removes them). Library and storage management can delete each saved song. Saved Google sessions restore before sign-in UI; invalid/revoked sessions still require login. Downloads remain subject to source eligibility, free storage and transfer safeguards.
+
 # Play Music
 
 **[Download the latest signed Android APK](https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk)** · [All releases](https://github.com/lakhan455/play-music/releases) · [Login preview](https://github.com/lakhan455/play-music/releases/latest/download/Play-Music-login.png)

@@ -7,6 +7,11 @@ ORIGINAL_CERT='bae16368ddee66742dda39427946815ab64c25a667cda6a51028343bed164145'
 metadata=json.loads((root/'release/metadata.json').read_text())
 if not re.fullmatch(r'v\d+\.\d+\.\d+',metadata.get('tag','')):raise SystemExit('Invalid release tag')
 if metadata.get('signer_sha256')!=ORIGINAL_CERT:raise SystemExit('Original signing identity is required')
+gradle=(root/'app/build.gradle').read_text();android_manifest=(root/'app/src/main/AndroidManifest.xml').read_text()
+version=metadata['tag'][1:];code=metadata['version_code']
+if "versionName '"+version+"'" not in gradle or 'versionCode '+str(code) not in gradle:raise SystemExit('Release/Gradle version mismatch')
+if 'android:versionName="'+version+'"' not in android_manifest or 'android:versionCode="'+str(code)+'"' not in android_manifest:raise SystemExit('Release/manifest version mismatch')
+
 manifest_bytes=(root/'release/source-manifest.json').read_bytes()
 if hashlib.sha256(manifest_bytes).hexdigest()!=metadata.get('source_manifest_sha256'):raise SystemExit('Source manifest checksum mismatch')
 manifest=json.loads(manifest_bytes)

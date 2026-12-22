@@ -18,7 +18,7 @@ for folder in [gen,classes,dex,test]:
  folder.mkdir()
 res=b/'res.zip';res.unlink(missing_ok=True)
 run([aapt,'compile','--dir',r/'app/src/main/res','-o',res])
-linked=b/'resources.apk';run([aapt,'link','-o',linked,'-I',sdk,'--manifest',manifest,'--java',gen,'-A',r/'app/src/main/assets','-R',res,'--auto-add-overlay'])
+linked=b/'resources.apk';run([aapt,'link','-o',linked,'-I',sdk,'--manifest',manifest,'--version-code',code,'--version-name',version,'--java',gen,'-A',r/'app/src/main/assets','-R',res,'--auto-add-overlay'])
 compiler=['java','-jar',t/'ecj.jar','-1.8','-proc:none','-nowarn','-bootclasspath',str(sdk)+':'+str(bt/'core-lambda-stubs.jar')]
 run(compiler+['-d',classes]+list((r/'app/src/main/java').rglob('*.java'))+list(gen.rglob('*.java')))
 run(compiler+['-cp',classes,'-d',test]+list((r/'app/src/androidTest/java').rglob('*.java')))
@@ -27,6 +27,8 @@ raw=b/'unsigned.apk';shutil.copyfile(linked,raw)
 with zipfile.ZipFile(raw,'a',zipfile.ZIP_DEFLATED)as z:z.write(dex/'classes.dex','classes.dex')
 aligned=b/'aligned.apk';run([bt/'zipalign','-f','4',raw,aligned]);apk=r/'release/Play-Music.apk'
 run(['java','-jar',bt/'lib/apksigner.jar','sign','--ks',key,'--ks-key-alias','mehfil','--ks-pass','file:'+str(password),'--out',apk,aligned])
+badging=subprocess.check_output([str(bt/'aapt'),'dump','badging',str(apk)],text=True)
+if "versionCode='"+str(code)+"'" not in badging or "versionName='"+version+"'" not in badging:raise SystemExit('Packaged APK version mismatch')
 cert=subprocess.check_output(['java','-jar',str(bt/'lib/apksigner.jar'),'verify','--verbose','--print-certs',str(apk)],text=True);(b/'certificate.txt').write_text(cert);shutil.copyfile(apk,r/'release/Mehfil-Music.apk')
 proto=b/'proto.apk';run([aapt,'convert','--output-format','proto','-o',proto,linked]);base=b/'base.zip'
 with zipfile.ZipFile(proto)as source,zipfile.ZipFile(base,'w',zipfile.ZIP_DEFLATED)as out:

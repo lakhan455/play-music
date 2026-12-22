@@ -94,7 +94,25 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         JSONObject cachedData=new JSONObject().put("track",cachedTrack).put("list",new JSONArray().put(cachedTrack)).put("queue",new JSONArray());
         runOnMainSync(()->PlaybackService.play(context,cachedData));awaitPlaying();check("ready".equals(state().optString("stage")),"Cached audio did not become ready: "+state());check(state().optString("errorCode").isEmpty(),"Cached playback reported an error");
         PlaybackService.command("stop",new JSONObject());Thread.sleep(500);cacheFile.delete();
+        // A previously verified saved session opens the library again without the Google screen.
+        if(nativeOnly){
+            JSONObject profile=new JSONObject().put("id","session-restore-fixture").put("email","restore@example.test").put("name","Saved session fixture");
+            TokenVault.put(activity,"supabase_session",new JSONObject().put("access_token","fixture-only").put("refresh_token","fixture-only").put("expiresAt",System.currentTimeMillis()+3600000).put("user",profile).toString());
+            WebView restored=web(activity.findViewById(android.R.id.content));
+            js(restored,"localStorage.setItem('play-music-onboarded-session-restore-fixture','true');true");reloadUI(restored);
+            awaitUI(restored,"document.querySelector('#accountEmail').textContent==='restore@example.test' && !document.querySelector('#welcomeScreen').open && document.querySelector('#sessionLoading').hidden");
+            TokenVault.remove(activity,"supabase_session");
+        }
+        // Deleting a currently playing downloaded file stops playback and removes its registry entry.
+        String savedId="dl_saavn_deviceDelete";File savedAudio=new File(dir,savedId+".audio");wav(savedAudio);
+        JSONObject downloaded=new JSONObject().put("source","local").put("id",savedId).put("downloadSource","saavn").put("originalId","deviceDelete").put("title","Deletion fixture").put("duration",75);
+        context.getSharedPreferences("offline_downloads",0).edit().putString(savedId,downloaded.toString()).commit();
+        runOnMainSync(()->PlaybackService.play(context,jsonPlay(downloaded,new JSONArray().put(downloaded))));awaitPlaying();
+        java.util.concurrent.atomic.AtomicReference<Exception> deleteError=new java.util.concurrent.atomic.AtomicReference<>();
+        runOnMainSync(()->{try{OfflineDownloads.get(context).remove(savedId);}catch(Exception e){deleteError.set(e);}});
+        check(deleteError.get()==null&&!savedAudio.exists()&&!context.getSharedPreferences("offline_downloads",0).contains(savedId),"Downloaded audio/metadata deletion failed: "+deleteError.get());
+        check(!state().optBoolean("playing")&&!state().has("track"),"Deleted download still selected or playing");
         if(nativeOnly){runOnMainSync(()->PlaybackService.resetAccount(context,"test-account-B"));Thread.sleep(400);check(!state().has("track"),"Account switch retained previous playback metadata");}
-        result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers and native cache. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
+        result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers, native cache, saved-session reopen and deletion of playing downloaded audio. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
     }catch(Throwable e){StringWriter detail=new StringWriter();e.printStackTrace(new PrintWriter(detail));result.putString("stream","PLAY_MUSIC_SMOKE_FAILED: "+detail.toString()+"\n");finish(Activity.RESULT_CANCELED,result);}}
 }

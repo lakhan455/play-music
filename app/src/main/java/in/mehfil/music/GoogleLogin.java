@@ -35,10 +35,24 @@ public final class GoogleLogin {
   JSONObject session=new JSONObject().put("access_token",access).put("refresh_token",refresh).put("expiresAt",System.currentTimeMillis()+Math.max(0,data.getLong("expires_in"))*1000L).put("user",profile);
   TokenVault.put(a,SESSION,session.toString());return session;
  }
+ /** Restore only the previously verified local profile; protected cloud operations still refresh auth. */
+ public static JSONObject restore(Activity a)throws Exception {synchronized(lock){
+  String raw=TokenVault.get(a,SESSION);if(raw==null)return new JSONObject().put("signedIn",false).put("configured",true);
+  JSONObject session=new JSONObject(raw),user=session.getJSONObject("user");
+  if(user.optString("id").isEmpty()||session.optString("refresh_token").isEmpty())return new JSONObject().put("signedIn",false).put("configured",true);
+  return new JSONObject().put("signedIn",true).put("configured",true).put("cached",true).put("offline",session.optLong("expiresAt")<=System.currentTimeMillis()+60000).put("user",user);
+ }}
+ private static JSONObject refresh(Activity a,JSONObject previous)throws Exception{
+  JSONObject data=request("/token?grant_type=refresh_token",new JSONObject().put("refresh_token",previous.getString("refresh_token")),null);
+  // Persist rotated credentials before the separate profile request can time out.
+  JSONObject rotated=new JSONObject(previous.toString()).put("access_token",data.getString("access_token")).put("refresh_token",data.getString("refresh_token")).put("expiresAt",System.currentTimeMillis()+Math.max(0,data.getLong("expires_in"))*1000L);
+  TokenVault.put(a,SESSION,rotated.toString());
+  return save(a,data);
+ }
  public static JSONObject status(Activity a)throws Exception {synchronized(lock){
   JSONObject result=new JSONObject().put("signedIn",false).put("configured",true);String raw=TokenVault.get(a,SESSION);
   if(raw!=null){JSONObject session=new JSONObject(raw);
-   if(session.optLong("expiresAt")<=System.currentTimeMillis()+60000){try{session=save(a,request("/token?grant_type=refresh_token",new JSONObject().put("refresh_token",session.getString("refresh_token")),null));}catch(AuthError e){if(e.status==400||e.status==401||e.status==403){TokenVault.remove(a,SESSION);return result;}if(e.status>=500||e.status==429)return result.put("signedIn",true).put("offline",true).put("user",session.getJSONObject("user"));throw e;}catch(IOException e){return result.put("signedIn",true).put("offline",true).put("user",session.getJSONObject("user"));}}
+   if(session.optLong("expiresAt")<=System.currentTimeMillis()+60000){try{session=refresh(a,session);}catch(AuthError e){if(e.status==400||e.status==401||e.status==403){TokenVault.remove(a,SESSION);return result;}if(e.status>=500||e.status==429)return result.put("signedIn",true).put("offline",true).put("user",session.getJSONObject("user"));throw e;}catch(IOException e){return result.put("signedIn",true).put("offline",true).put("user",session.getJSONObject("user"));}}
    return result.put("signedIn",true).put("user",session.getJSONObject("user"));
   }return result;
  }}

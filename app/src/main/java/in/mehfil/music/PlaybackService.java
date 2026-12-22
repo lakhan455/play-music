@@ -57,6 +57,13 @@ public final class PlaybackService extends Service {
         }catch(Exception e){return new JSONObject();}
     }
     public static void resetAccount(Context c,String owner){PlaybackService s=instance;if(s!=null){s.stopPlayback();s.track=null;s.queue=new JSONArray();s.order=new JSONArray();s.snapshot="{}";}pendingPlay=null;c.getSharedPreferences("play_music",0).edit().remove("session").putString("owner",owner).commit();}
+    /** Called on the main thread before deleting a selected offline file. */
+    public static void forgetDownload(Context c,String id){
+        PlaybackService s=instance;
+        if(s!=null&&s.track!=null&&id.equals(s.track.optString("id"))){s.stopPlayback();s.track=null;s.snapshot="{}";}
+        try{if(pendingPlay!=null&&id.equals(new JSONObject(pendingPlay).getJSONObject("track").optString("id")))pendingPlay=null;}catch(Exception ignored){}
+        try{JSONObject saved=new JSONObject(c.getSharedPreferences("play_music",0).getString("session","{}"));if(id.equals(saved.optJSONObject("track")==null?"":saved.getJSONObject("track").optString("id")))c.getSharedPreferences("play_music",0).edit().remove("session").commit();}catch(Exception ignored){}
+    }
     public static void command(String action,JSONObject data){PlaybackService s=instance;if(s!=null)s.main.post(()->s.dispatch(action,data));}
     @Override public void onCreate(){super.onCreate();AudioSettings.init(this);instance=this;audioCache=new AudioCache(new File(getCacheDir(),"audio-cache"));
         NotificationChannel channel=new NotificationChannel(CHANNEL,"Music playback",NotificationManager.IMPORTANCE_LOW);channel.setSound(null,null);channel.setShowBadge(false);channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);getSystemService(NotificationManager.class).createNotificationChannel(channel);
