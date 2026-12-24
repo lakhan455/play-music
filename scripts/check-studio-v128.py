@@ -18,14 +18,16 @@ try:
    if '/api/youtube/search' in url:route.fulfill(json={'tracks':[video]})
    elif '/api/audius/search' in url:route.fulfill(json={'tracks':[songs[1]]})
    elif '/api/search' in url:route.fulfill(json={'tracks':songs,'total':3})
-   elif '/api/catalog' in url:route.fulfill(json={'data':{'songs':[{'id':t['id'],'name':t['title'],'artist':t['artist'],'duration':t['duration'],'image':[{'url':t['image']}]} for t in songs],'total':3}})
+   elif '/api/catalog' in url:
+    if 'kind=artist' in url and 'page=0' in url:assert 'sort=latest' in url
+    route.fulfill(json={'data':{'songs':[{'id':t['id'],'name':t['title'],'artist':t['artist'],'duration':t['duration'],'image':[{'url':t['image']}]} for t in songs],'total':3}})
    else:route.fulfill(json={'tracks':[],'data':[]})
   page.route('**/api/**',api);page.route('https://**/*',lambda r:r.abort())
   page.goto('http://127.0.0.1:4173');page.wait_for_function("document.querySelector('#accountEmail').textContent==='studio@example.test'");page.wait_for_selector('#forYouShelf .shelf-card')
-  assert page.locator('#studioIntro').is_visible();assert page.locator('[data-language=phonk]').count()==1;assert page.locator('[data-language=funk]').count()==1
+  assert page.locator('#studioIntro').count()==0;assert page.locator('#forYouTitle').inner_text()=='Latest from your artists';assert page.locator('[data-language=phonk]').count()==1;assert page.locator('[data-language=funk]').count()==1
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
   page.screenshot(path=str(screens/'home-mobile.png'))
-  page.locator('#studioDownloads').click();page.wait_for_selector('#tracks .remove-download');assert page.locator('#tracks .track').count()==2
+  page.locator('[data-tab=collection]').click();page.locator('[data-view=offline]').click();page.wait_for_selector('#tracks .remove-download');assert page.locator('#tracks .track').count()==2
   assert page.locator('#downloadManager,#pauseDownloads,#wifiDownloads,#pendingDownloads').count()==0
   assert 'Not saved yet' not in page.locator('#musicSection').inner_text()
   for row in page.locator('#tracks .track').all():assert row.locator('button').count()==2;assert row.locator('.row-play').is_visible();assert row.locator('.remove-download').is_visible()
@@ -42,7 +44,7 @@ try:
   for width in [320,390,768,1440]:
    page.set_viewport_size({'width':width,'height':900});page.locator('[data-tab=discover]').click();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),str({'width':width,'offenders':page.evaluate('[...document.querySelectorAll("body *")].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&getComputedStyle(e).position!=="fixed").map(e=>({id:e.id,cls:e.className,right:e.getBoundingClientRect().right})).slice(0,18)')})
    if width==1440:page.screenshot(path=str(screens/'home-desktop.png'))
-   page.locator('#studioDownloads').click();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Downloads overflows at {width}'
+   page.locator('[data-tab=collection]').click();page.locator('[data-view=offline]').click();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),f'Downloads overflows at {width}'
   assert not errors,errors
   print('PASS Listening Room: distinct theme, Home/Library/search/player, Downloads has only saved rows and play/delete, no queue controls, no downloaded-file preflight, Phonk/Funk, separate audio-source choices and visible official YouTube player, 320/390/768/1440px layouts. Native bridge mocked.')
   browser.close()

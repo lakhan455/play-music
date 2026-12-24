@@ -2,7 +2,7 @@ export const STREAM_TTL=10*60*1000;
 export function safeStream(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&(!u.port||u.port==='443')&&(u.hostname==='saavncdn.com'||u.hostname.endsWith('.saavncdn.com'))?u.href:null;}catch{return null;}}
 export function streamHints(song,now=Date.now()){
  const best=(song.downloadUrl||[]).filter(s=>safeStream(s.url)).sort((a,b)=>(parseInt(b.quality)||0)-(parseInt(a.quality)||0))[0];
- return best?{streamUrl:safeStream(best.url),streamExpiresAt:now+STREAM_TTL}:{};
+ return best?{streamUrl:safeStream(best.url),streamExpiresAt:now+STREAM_TTL,streamOptions:(song.downloadUrl||[]).filter(s=>safeStream(s.url)).map(s=>({quality:parseInt(s.quality)||0,url:safeStream(s.url)}))}:{};
 }
 export function freshHint(track,now=Date.now()){return track?.source==='saavn'&&track.streamExpiresAt>now&&track.streamExpiresAt<=now+STREAM_TTL? safeStream(track.streamUrl):null;}
 export class StreamResolver{

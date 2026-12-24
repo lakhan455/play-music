@@ -46,6 +46,7 @@ jobs:
             python3 -m playwright install --with-deps chromium
           fi
           python3 scripts/check-studio-v128.py
+          python3 scripts/check-session-downloads-v127.py
       - uses: actions/upload-artifact@v4
         with:
           name: Play-Music-UI-previews

@@ -28,5 +28,15 @@ try:
   page.evaluate("document.querySelector('#cacheDialog').close();document.querySelector('#accountDialog').close();window.user=false;window.dispatchEvent(new Event('play-music-auth-changed'))")
   page.wait_for_selector('#welcomeScreen[open]');assert not errors,errors
   print('PASS UI: saved-session launch/reload without login flash, network refresh failure keeps library, unsigned account requires login, no quota selector, deleting a saved song updates storage, 320px layout. Native bridge mocked.')
+  # Cold document with no connectivity and missing singer-onboarding flag must still reach saved music.
+  offline=browser.new_page(viewport={'width':390,'height':844});offline.on('pageerror',lambda e:errors.append(str(e)))
+  offline.add_init_script("""Object.defineProperty(navigator,'onLine',{get:()=>false});window.commands=[];window.PlayMusicNative={ready:Promise.resolve(),call:async(op,data)=>{commands.push({op,data});if(op==='auth.restore')return{signedIn:true,configured:true,offline:true,user:{id:'offline-fixture',email:'offline@example.test'}};if(op==='auth.status')throw Error('Offline launch must not refresh auth');if(op==='download.list')return{tracks:[{source:'local',id:'dl_saavn_offline',title:'Saved offline fixture',downloadSource:'saavn',originalId:'offline'}]};if(op==='download.status')return{persistent:true,items:[]};if(op==='state')return{};return{};}};""")
+  offline.route('**/api/**',lambda route:route.abort());offline.route('https://**/*',lambda route:route.abort())
+  offline.goto('http://127.0.0.1:4173');offline.wait_for_selector('#tracks .row-play')
+  assert offline.evaluate("document.body.classList.contains('downloads-view')&&!document.querySelector('#welcomeScreen').open&&!document.querySelector('#artistDialog').open")
+  offline.locator('#tracks .row-play').click();offline.wait_for_function("commands.some(c=>c.op==='play'&&c.data.track.id==='dl_saavn_offline')")
+  assert not offline.evaluate("commands.some(c=>c.op==='auth.status'||c.op==='file.exists')")
+  assert not errors,errors
+  print('PASS offline cold document: Downloads and play command without auth refresh, singer onboarding, API connection or file preflight. Native bridge mocked.')
   browser.close()
 finally:server.terminate();server.wait()

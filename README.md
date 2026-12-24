@@ -1,3 +1,7 @@
+## 1.29.0 — Latest releases and offline opening
+
+Home starts with the latest catalog releases from your chosen artists; the large Find your frequency banner is removed. Fresh quality variants bypass a second song-details request without overriding High/Auto/Data saver. Saved sessions open Downloads directly when offline; authentication work no longer queues behind file imports or cloud sync. Online playback still depends on the provider and connection.
+
 ## 1.28.0 — Listening Room
 
 Distinct ink/copper Home, Library and player design. Downloads contains completed saved songs with play/delete only. Original provider IDs prefer their saved device copy without waiting for network workers; online audio goes directly to Android MediaPlayer rather than a whole-file cache transfer. High quality is the default on new installs; existing choices stay intact. Actual online startup still depends on source/network availability.
@@ -12,7 +16,7 @@ Offline downloads use free phone storage without an app quota or song-count cap.
 
 **[Download the latest signed Android APK](https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk)** · [All releases](https://github.com/lakhan455/play-music/releases) · [Login preview](https://github.com/lakhan455/play-music/releases/latest/download/Play-Music-login.png)
 
-Android 8.0+ · package `in.mehfil.music` · current source **1.23.0**
+Android 8.0+ · package `in.mehfil.music` · current source **1.29.0**
 
 Install the signed APK as an update over the existing app. Do not uninstall to update: playlists, imported files and downloads are stored on the device. CI debug APKs use a different signing key and are not substitutes for the signed release.
 

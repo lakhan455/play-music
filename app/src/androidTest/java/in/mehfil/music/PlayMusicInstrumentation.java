@@ -29,6 +29,24 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         String marker="load"+System.nanoTime();js(w,"document.body.dataset.uiSmoke="+JSONObject.quote(marker)+";true");runOnMainSync(()->w.reload());
         awaitUI(w,"!!document.body && document.body.dataset.uiSmoke!=="+JSONObject.quote(marker)+" && !!document.querySelector('[data-view=favourites]') && document.querySelector('[data-view=favourites]').onclick!==null");
     }
+    private void shell(String command)throws Exception{try(android.os.ParcelFileDescriptor fd=getUiAutomation().executeShellCommand(command);InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)){byte[] b=new byte[1024];while(in.read(b)!=-1){}}}
+    private void offlineColdLaunch(Context context,Intent launch)throws Exception{
+        try{
+            shell("cmd connectivity airplane-mode enable");shell("svc wifi disable");shell("svc data disable");
+            android.net.ConnectivityManager cm=(android.net.ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            long deadline=System.currentTimeMillis()+10000;while(cm.getActiveNetwork()!=null&&System.currentTimeMillis()<deadline)Thread.sleep(100);
+            check(cm.getActiveNetwork()==null,"Airplane-mode fixture still has a network");
+            JSONObject user=new JSONObject().put("id","session-restore-fixture").put("email","restore@example.test").put("name","Offline fixture");
+            TokenVault.put(activity,"supabase_session",new JSONObject().put("access_token","fixture-only").put("refresh_token","fixture-only").put("expiresAt",0).put("user",user).toString());
+            WebView old=web(activity.findViewById(android.R.id.content));js(old,"localStorage.removeItem('play-music-onboarded-session-restore-fixture');true");
+            runOnMainSync(()->activity.finish());activity=startActivitySync(launch);waitForIdleSync();WebView offline=web(activity.findViewById(android.R.id.content));
+            awaitUI(offline,"navigator.onLine===false && !document.querySelector('#welcomeScreen').open && !document.querySelector('#artistDialog').open && document.querySelector('#sessionLoading').hidden && document.body.classList.contains('downloads-view') && document.querySelectorAll('#tracks .row-play').length===1");
+            check("true".equals(js(offline,"!document.querySelector('#studioIntro')")),"Removed banner still present");
+            js(offline,"document.querySelector('#tracks .row-play').click();true");awaitPlaying();
+            check("offline".equals(state().optString("audioPath")),"Airplane-mode playback did not use the saved file");
+            PlaybackService.command("stop",new JSONObject());closeDialogs(offline);
+        }finally{shell("cmd connectivity airplane-mode disable");shell("svc wifi enable");shell("svc data enable");TokenVault.remove(activity,"supabase_session");}
+    }
     private void playlistUI(JSONObject track)throws Exception{
         WebView w=web(activity.findViewById(android.R.id.content));check(w!=null,"No player WebView");
         awaitUI(w,"!!document.querySelector('#nowLike') && !document.querySelector('#nowLike').disabled && document.querySelector('[data-view=favourites]').onclick!==null");
@@ -61,6 +79,10 @@ public final class PlayMusicInstrumentation extends Instrumentation {
     private JSONObject jsonPlay(JSONObject track,JSONArray songs){try{return new JSONObject().put("track",track).put("list",songs).put("queue",songs).put("position",15000);}catch(Exception e){throw new IllegalStateException(e);}}
     @Override public void onStart(){Bundle result=new Bundle();try{
         check(AccountServices.newer("1.25.0","1.24.0")&&!AccountServices.newer("1.9.0","1.24.0")&&!AccountServices.newer("bad","1.24.0"),"Update version comparison failed");Context context=getTargetContext();Intent launch=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);activity=startActivitySync(launch);waitForIdleSync();
+        JSONObject hinted=PlaybackService.validTrack(new JSONObject().put("source","saavn").put("id","quality-fixture").put("streamUrl","https://aac.saavncdn.com/fixture-320.mp4").put("streamExpiresAt",System.currentTimeMillis()+30000).put("streamOptions",new JSONArray().put(new JSONObject().put("quality","96kbps").put("url","https://aac.saavncdn.com/fixture-96.mp4")).put(new JSONObject().put("quality","320kbps").put("url","https://aac.saavncdn.com/fixture-320.mp4")).put(new JSONObject().put("quality",999).put("url","https://invalid.example/fixture"))));
+        check(hinted.getJSONArray("streamOptions").length()==2,"Native queue lost or accepted unsafe stream variants");
+        AudioSettings.set("saver");check(MainActivity.resolveAudio(hinted).endsWith("fixture-96.mp4"),"Saver requested metadata or selected the wrong bitrate");
+        AudioSettings.set("high");check(MainActivity.resolveAudio(hinted).endsWith("fixture-320.mp4"),"High requested metadata or lowered quality");
         if(!nativeOnly)check(GoogleLogin.status(activity).optBoolean("signedIn"),"Sign in with Google and complete singer onboarding before running device smoke tests.");else{WebView login=web(activity.findViewById(android.R.id.content));check(login!=null,"Missing login WebView");awaitUI(login,"document.querySelector('#welcomeScreen')?.open && !!document.querySelector('#loginTitle') && !!document.querySelector('#welcomeGoogle')");check("true".equals(js(login,"!document.querySelector('#welcomeScreen').querySelector('input[type=password]')")),"App must not collect Google passwords");awaitUI(login,"!document.querySelector('#welcomeGoogle').disabled || /unavailable|Could not/.test(document.querySelector('#welcomeStatus').textContent)");capture("login-native");}
         File dir=new File(context.getFilesDir(),"music");dir.mkdirs();wav(new File(dir,"instrumentation-tone.audio"));
         JSONObject track=new JSONObject().put("source","local").put("id","instrumentation-tone").put("title","Background playback test").put("artist","Play Music device check").put("duration",75);
@@ -107,6 +129,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         String savedId="dl_saavn_deviceDelete";File savedAudio=new File(dir,savedId+".audio");wav(savedAudio);
         JSONObject downloaded=new JSONObject().put("source","local").put("id",savedId).put("downloadSource","saavn").put("originalId","deviceDelete").put("title","Deletion fixture").put("duration",75);
         context.getSharedPreferences("offline_downloads",0).edit().putString(savedId,downloaded.toString()).commit();
+        if(nativeOnly)offlineColdLaunch(context,launch);
         WebView downloadWeb=web(activity.findViewById(android.R.id.content));
         if(nativeOnly){
             js(downloadWeb,"document.querySelector('[data-view=offline]').click();true");
@@ -132,6 +155,6 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         check(deleteError.get()==null&&!savedAudio.exists()&&!context.getSharedPreferences("offline_downloads",0).contains(savedId),"Downloaded audio/metadata deletion failed: "+deleteError.get());
         check(!state().optBoolean("playing")&&!state().has("track"),"Deleted download still selected or playing");
         if(nativeOnly){runOnMainSync(()->PlaybackService.resetAccount(context,"test-account-B"));Thread.sleep(400);check(!state().has("track"),"Account switch retained previous playback metadata");}
-        result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers, native cache, saved-session reopen, clean Downloads, offline playback while both network workers are blocked and deletion of playing downloaded audio. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
+        result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers, native cache, saved-session reopen, airplane-mode cold Activity/WebView launch with expired saved session and downloaded playback, clean Downloads, offline playback while both network workers are blocked and deletion of playing downloaded audio. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
     }catch(Throwable e){StringWriter detail=new StringWriter();e.printStackTrace(new PrintWriter(detail));result.putString("stream","PLAY_MUSIC_SMOKE_FAILED: "+detail.toString()+"\n");finish(Activity.RESULT_CANCELED,result);}}
 }
