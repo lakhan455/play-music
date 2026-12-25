@@ -22,7 +22,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
     }
     private void wav(File f)throws Exception{try(DataOutputStream out=new DataOutputStream(new FileOutputStream(f))){int bytes=8000*2*75;out.writeBytes("RIFF");le(out,36+bytes);out.writeBytes("WAVEfmt ");le(out,16);out.writeShort(Short.reverseBytes((short)1));out.writeShort(Short.reverseBytes((short)1));le(out,8000);le(out,16000);out.writeShort(Short.reverseBytes((short)2));out.writeShort(Short.reverseBytes((short)16));out.writeBytes("data");le(out,bytes);byte[] block=new byte[8000];while(bytes>0){int n=Math.min(bytes,block.length);out.write(block,0,n);bytes-=n;}}}
     private void rangePlayback(File fixture)throws Exception{
-        byte[] bytes=java.nio.file.Files.readAllBytes(fixture.toPath());
+        byte[] header=java.nio.file.Files.readAllBytes(fixture.toPath());byte[] bytes=new byte[16000*1200+44];System.arraycopy(header,0,bytes,0,44);java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(4,bytes.length-8).putInt(40,bytes.length-44);
         RangeReader reader=new RangeReader("https://aac.saavncdn.com/silent-fixture",u->new java.net.HttpURLConnection(u){
             int first,last;
             public int getResponseCode(){String[] r=getRequestProperty("Range").substring(6).split("-");first=Integer.parseInt(r[0]);last=(int)Math.min(Long.parseLong(r[1]),bytes.length-1);return 206;}
@@ -31,7 +31,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
             public void connect(){}public void disconnect(){}public boolean usingProxy(){return false;}
         });
         reader.open();android.media.MediaPlayer mp=new android.media.MediaPlayer();RangeAudioSource source=new RangeAudioSource(reader);
-        try{mp.setDataSource(source);mp.prepare();check(mp.getDuration()>74000,"Range source duration incorrect");mp.start();Thread.sleep(250);check(mp.isPlaying(),"Range source did not start");mp.seekTo(60000,android.media.MediaPlayer.SEEK_CLOSEST);Thread.sleep(500);check(mp.getCurrentPosition()>=59000,"Range source seek failed");check(reader.received()<bytes.length,"Range source fetched whole fixture");System.out.println("RANGE_MEDIA_SOURCE_OK: silent WAV start and seek");}finally{source.close();mp.release();}
+        try{mp.setDataSource(source);mp.prepare();check(mp.getDuration()>1199000,"Range source duration incorrect");mp.start();Thread.sleep(250);check(mp.isPlaying(),"Range source did not start");mp.seekTo(600000,android.media.MediaPlayer.SEEK_CLOSEST);Thread.sleep(500);check(mp.getCurrentPosition()>=599000,"Range source seek failed");check(reader.received()<bytes.length,"Range source fetched whole fixture");System.out.println("RANGE_MEDIA_SOURCE_OK: silent WAV start and seek; bytes="+reader.received()+"/"+bytes.length);}finally{source.close();mp.release();}
     }
     private void le(DataOutputStream out,int value)throws Exception{out.writeInt(Integer.reverseBytes(value));}
     private WebView web(View v){if(v instanceof WebView)return (WebView)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WebView found=web(g.getChildAt(i));if(found!=null)return found;}}return null;}
