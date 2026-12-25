@@ -1,0 +1,2 @@
+// Runs before the module graph. Never waits for authentication, network or a minimum timer.
+(()=>{const splash=document.getElementById('launchLogo');if(!splash)return;let ended=false;const finish=()=>{if(ended)return;ended=true;splash.remove();};window.playMusicLaunchDone=()=>splash.classList.add('launch-ready');splash.addEventListener('animationend',e=>{if(e.target===splash)finish();});if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();setTimeout(finish,1100);})();

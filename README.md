@@ -1,3 +1,9 @@
+## 1.30.0 — Playlists and a lighter player
+
+Home includes a playlist explorer with 17 mood/language/style categories, provider playlist metadata and personal mixes built from existing library/listening data. Play and Save controls open playlists or copy their complete available song metadata (up to 500 songs), with cancellation and account isolation. Saved playlist metadata is not downloaded audio. Offline favourites contains completed local downloads only.
+
+Clean SVG search controls and flatter surfaces replace nested outlines. A bundled logo reveal runs during startup, is non-interactive, ends within 1.1 seconds and respects reduced motion. Repeated renders suppress unchanged collection writes; rows use content visibility, artwork decodes asynchronously, and catalog metadata has a shorter cache lifetime. The next song warms stream metadata only instead of automatically transferring its whole audio file. Online latency still depends on the existing providers and backend hosting. No additional provider credentials or paid hosting changes are included.
+
 ## 1.29.0 — Latest releases and offline opening
 
 Home starts with the latest catalog releases from your chosen artists; the large Find your frequency banner is removed. Fresh quality variants bypass a second song-details request without overriding High/Auto/Data saver. Saved sessions open Downloads directly when offline; authentication work no longer queues behind file imports or cloud sync. Online playback still depends on the provider and connection.
@@ -16,7 +22,7 @@ Offline downloads use free phone storage without an app quota or song-count cap.
 
 **[Download the latest signed Android APK](https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk)** · [All releases](https://github.com/lakhan455/play-music/releases) · [Login preview](https://github.com/lakhan455/play-music/releases/latest/download/Play-Music-login.png)
 
-Android 8.0+ · package `in.mehfil.music` · current source **1.29.0**
+Android 8.0+ · package `in.mehfil.music` · current source **1.30.0**
 
 Install the signed APK as an update over the existing app. Do not uninstall to update: playlists, imported files and downloads are stored on the device. CI debug APKs use a different signing key and are not substitutes for the signed release.
 

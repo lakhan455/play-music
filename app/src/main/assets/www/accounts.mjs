@@ -1,6 +1,6 @@
 import {parseBackup,makeBackup,mergeCollection} from './collection.mjs';
 import {cleanPreferences} from './experience.mjs';
-const personal=new Set(['mehfil-favourites','mehfil-queue','mehfil-history','mehfil-playlists','mehfil-last-session','play-music-artists','play-music-language','play-music-sort','play-music-layout','play-music-skipped','play-music-recent-searches','play-music-home-mix','play-music-onboarding']);
+const personal=new Set(['mehfil-favourites','mehfil-queue','mehfil-history','mehfil-playlists','mehfil-last-session','play-music-artists','play-music-language','play-music-sort','play-music-layout','play-music-skipped','play-music-recent-searches','play-music-home-mix','play-music-latest-mix','play-music-onboarding']);
 // Audio files and provider caches remain device-wide. Never silently claim a legacy collection.
 export class AccountStorage {
  constructor(storage){this.storage=storage;this.account=null;this.generation=0;}
