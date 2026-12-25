@@ -33,6 +33,13 @@ jobs:
       - name: Player regression checks
         run: |
           node --test tests/*.test.mjs
+          npm --prefix backend/jiosaavn ci --include=dev --ignore-scripts
+          cd backend/jiosaavn
+          ./node_modules/.bin/tsc
+          ./node_modules/.bin/tsc-alias
+          node scripts/copy-jamendo.mjs
+          node --conditions=production --test tests/jamendo.test.mjs
+          cd ../..
           python3 scripts/check-range-jvm.py
           python3 scripts/check-downloads-jvm.py
           python3 scripts/check-auth-jvm.py
@@ -49,6 +56,7 @@ jobs:
           python3 scripts/check-studio-v128.py
           python3 scripts/check-session-downloads-v127.py
           python3 scripts/check-advanced-v130.py
+          python3 scripts/check-jamendo-v132.py
       - uses: actions/upload-artifact@v4
         with:
           name: Play-Music-UI-previews

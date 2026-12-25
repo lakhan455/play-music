@@ -20,12 +20,13 @@ export class UnifiedSearch {
  constructor(options={}){
   this.catalog=new SearchClient(options);
   this.audius=new SearchClient({...options,path:'/api/audius/search',cacheKey:'play-music-audius-search-v1',timeout:options.timeout||18000});
+  this.jamendo=options.jamendo?new SearchClient({...options,path:'/api/jamendo/search',cacheKey:'row-music-jamendo-search-v1',timeout:8000}):null;
   this.youtube=new SearchClient({...options,path:'/api/youtube/search',cacheKey:'play-music-youtube-search-v1',timeout:28000});
  }
- cancel(){this.run=(this.run||0)+1;this.catalog.cancel();this.youtube.cancel();this.audius.cancel();}
+ cancel(){this.run=(this.run||0)+1;this.catalog.cancel();this.youtube.cancel();this.audius.cancel();this.jamendo?.cancel();}
  async load(q,page=1,onUpdate=()=>{}){
-  this.cancel();const run=this.run;const variants=queryVariants(q);const state={aliases:variants.slice(1),tracks:[],total:0,hasMore:false,providers:{catalog:'loading',audius:'loading',youtube:page===1?'loading':'skipped'},errors:{}};
-  const jobs=[['catalog',this.catalog],['audius',this.audius],...(page===1?[['youtube',this.youtube]]:[])];
+  this.cancel();const run=this.run;const variants=queryVariants(q);const state={aliases:variants.slice(1),tracks:[],total:0,hasMore:false,providers:{catalog:'loading',audius:'loading',...(this.jamendo?{jamendo:'loading'}:{}),youtube:page===1?'loading':'skipped'},errors:{}};
+  const jobs=[['catalog',this.catalog],['audius',this.audius],...(this.jamendo?[['jamendo',this.jamendo]]:[]),...(page===1?[['youtube',this.youtube]]:[])];
   await Promise.all(jobs.map(async([name,client])=>{try{const data=await client.load(q,page);if(run!==this.run)throw new DOMException('Cancelled','AbortError');state.tracks=rankTracks(mergeTracks(state.tracks,data.tracks),q);state.providers[name]='ready';if(name==='catalog'){state.total=Number(data.total)||0;}if(name!=='youtube'){state.hasMore=state.hasMore||!!data.hasMore;}onUpdate({...state,tracks:[...state.tracks],providers:{...state.providers},errors:{...state.errors}});if(variants.length>1&&data.tracks.length<5){try{const extra=await client.load(variants[1],page);if(run!==this.run)throw new DOMException('Cancelled','AbortError');state.tracks=rankTracks(mergeTracks(state.tracks,extra.tracks),q);if(name==='catalog')state.total=Math.max(state.total,Number(extra.total)||0);if(name!=='youtube')state.hasMore=state.hasMore||!!extra.hasMore;}catch(e){if(e.name==='AbortError')throw e;state.errors[name+'Alias']=e.message;}}}catch(e){if(e.name==='AbortError')throw e;state.providers[name]='unavailable';state.errors[name]=e.message;}onUpdate({...state,tracks:[...state.tracks],providers:{...state.providers},errors:{...state.errors}});}));
   return state;
  }

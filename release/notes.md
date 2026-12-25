@@ -1,13 +1,11 @@
-Plus Music 1.31.0 (32)
+Row Music 1.32.0 (33)
 
-- App display name changed to Plus Music; package and saved libraries retained.
-- Bounded HTTPS range reads allow the native player to read required audio bytes and seek without waiting for whole-file buffering, with direct-stream fallback.
-- Warm upcoming stream metadata and coalesce simultaneous catalog lookups. Selected quality is retained.
-- Correct remote preparation timeout handling and ignore stale player callbacks.
-- Includes the existing playlist explorer, clean controls, startup animation and offline Downloads from 1.30.
+- App name is now Row Music, matching the store listing.
+- Added independent music discovery through Jamendo as a separate search source.
+- Jamendo songs support streaming only, with artist attribution links. Jamendo downloads remain disabled.
+- Other music sources continue responding independently if Jamendo is unavailable.
+- Existing offline Downloads, playlists, login and playback improvements are retained.
 
-Validation uses generated silent audio and metadata fixtures. Live catalog/CDN latency, physical phone behavior and real Google OAuth are not certified by these tests. Network/provider speed still affects online playback.
+Jamendo is configured for current non-commercial use, without ads or subscriptions. Before introducing monetization, obtain the applicable commercial agreement and update the provider configuration. Do not enable Jamendo offline listening based on a download flag alone.
 
-Play Console main store listing name must be changed separately to Plus Music. Existing package in.mehfil.music is unchanged.
-
-Native range tests use a 20-minute silent WAV: short files may be buffered fully by Android. The range cache is bounded, but Android decides how much source data it requests.
+Tests use synthetic metadata and silent audio. Real Jamendo song playback and physical-phone performance are not certified by these checks.

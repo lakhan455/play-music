@@ -64,6 +64,8 @@ public final class MainActivity extends Activity {
                     if("/api/catalog".equals(uri.getPath()))return catalog(uri);
                     if("/api/audius/stream".equals(uri.getPath()))return reply(200,new JSONObject().put("url",resolveAudiusAudio(uri.getQueryParameter("id"))).toString());
                     if("/api/audius/search".equals(uri.getPath()))return audiusSearch(uri);
+                    if("/api/jamendo/search".equals(uri.getPath()))return jamendoSearch(uri);
+                    if("/api/jamendo/stream".equals(uri.getPath()))return reply(200,new JSONObject().put("url",resolveJamendoAudio(uri.getQueryParameter("id"))).toString());
                     if("/api/youtube/search".equals(uri.getPath()))return youtubeSearch(uri.getQueryParameter("q"));
                     String path=uri.getPath(); if("/".equals(path))path="/index.html";
                     if(!path.matches("/(portraits/)?[a-zA-Z0-9_.-]+"))return reply(404,"{\"error\":\"Not found\"}");
@@ -180,6 +182,16 @@ public final class MainActivity extends Activity {
         if(!t.optBoolean("is_streamable")||!t.optBoolean("is_available",true)||t.optBoolean("is_delete")||t.optBoolean("is_unlisted")||t.optBoolean("is_stream_gated")||t.optJSONArray("access_authorities")!=null&&t.getJSONArray("access_authorities").length()>0||t.optJSONArray("allowed_api_keys")!=null&&t.getJSONArray("allowed_api_keys").length()>0)throw new IOException("Audius track is unavailable or restricted");
         String url=t.getJSONObject("stream").getString("url");URI u=new URI(url);String h=u.getHost();boolean node=false;if(h!=null)for(String domain:new String[]{"audius.co","monophonic.digital","theblueprint.xyz","figment.io","staked.cloud","open-audio-validator.com"})if(h.equals(domain)||h.endsWith("."+domain))node=true;
         if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||u.getPort()!=-1&&u.getPort()!=443||!node||!u.getPath().matches("/tracks/cidstream/[A-Za-z0-9]+"))throw new IOException("Unsupported Audius audio node");return url;
+    }
+    public static String resolveJamendoAudio(String id)throws Exception{
+        if(!JamendoPolicy.validId(id))throw new IOException("Invalid Jamendo track");
+        String url=getJson("https://play-music-catalog-lakhan455.onrender.com/api/jamendo/stream?id="+id,10000).getString("url");
+        if(!JamendoPolicy.allowed(url))throw new IOException("Jamendo returned an unsupported stream");return url;
+    }
+    private static WebResourceResponse jamendoSearch(Uri uri)throws Exception{
+        String q=uri.getQueryParameter("q"),pageText=uri.getQueryParameter("page");int page=1;try{if(pageText!=null)page=Integer.parseInt(pageText);}catch(Exception e){return reply(400,"{\"error\":\"Invalid page\"}");}
+        if(q==null||q.trim().length()<3||q.length()>120||page<1||page>1000)return reply(400,"{\"error\":\"Invalid search\"}");
+        try{return reply(200,getJson("https://play-music-catalog-lakhan455.onrender.com/api/jamendo/search?q="+URLEncoder.encode(q.trim(),"UTF-8")+"&page="+page,10000).toString());}catch(Exception e){return reply(503,"{\"error\":\"Jamendo is unavailable. Other sources can still respond.\"}");}
     }
     private static WebResourceResponse audiusSearch(Uri uri)throws Exception{
         String q=uri.getQueryParameter("q");int page=1;try{String raw=uri.getQueryParameter("page");if(raw!=null)page=Integer.parseInt(raw);}catch(Exception e){return reply(400,"{\"error\":\"Invalid page\"}");}

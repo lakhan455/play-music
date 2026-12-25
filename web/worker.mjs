@@ -8,6 +8,12 @@ function track(s){return{id:String(s.id),title:String(s.name||'Unknown song'),ar
 const streamCache=new Map();const searchCache=new Map();let backoffUntil=0;
 async function upstream(url,timeout=12000){const response=await fetch(url,{headers:{'User-Agent':'PlayMusic/1.6','Accept':'application/json'},signal:AbortSignal.timeout(timeout),redirect:'manual'});if(!response.ok){const error=Error('Provider unavailable');error.status=response.status;throw error;}return response.json();}
 export default {async fetch(request){const url=new URL(request.url);try{
+ if(['/api/jamendo/search','/api/jamendo/stream'].includes(url.pathname)){
+ if(request.method!=='GET')return json({error:'Method not allowed'},405);
+ const isSearch=url.pathname.endsWith('/search'),q=(url.searchParams.get('q')||'').trim(),id=url.searchParams.get('id')||'',page=Number(url.searchParams.get('page')||1);
+ if(isSearch?(q.length<3||q.length>120||!Number.isInteger(page)||page<1||page>1000):!/^\d{1,20}$/.test(id))return json({error:'Invalid Jamendo request.'},400);
+ try{return json(await upstream(HOST+'/jamendo/'+(isSearch?'search?q='+encodeURIComponent(q)+'&page='+page:'stream?id='+id),10000));}catch{return json({error:'Jamendo is unavailable. Other sources can still respond.'},503);}
+ }
  if(url.pathname==='/api/audius/stream'){
  const id=url.searchParams.get('id')||'';if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return json({error:'Invalid Audius ID.'},400);
  try{return json({url:audiusAudio(await upstream(AUDIUS_BASE+'/tracks/'+encodeURIComponent(id)+'?app_name=PlayMusic',12000))});}catch{return json({error:'This Audius track cannot be streamed right now. Try another version.'},503);}

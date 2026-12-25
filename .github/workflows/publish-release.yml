@@ -87,6 +87,6 @@ jobs:
             echo 'Release tag already exists. Use a new version for different bytes.'
             exit 1
           fi
-          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/Play-Music.aab branding/v126/01-platinum.png branding/v126/02-ice-titanium.png branding/v126/03-mint-silver.png release/SHA256SUMS.txt release/Play-Music-login.png release/Play-Music-downloads.png release/Play-Music-Screens.zip release/Device-validation.txt --target "$GITHUB_SHA" --title "Plus Music $MUSIC_TAG" --notes-file release/notes.md --latest
+          gh release create "$MUSIC_TAG" release/Play-Music.apk release/Mehfil-Music.apk release/Play-Music.aab branding/v126/01-platinum.png branding/v126/02-ice-titanium.png branding/v126/03-mint-silver.png release/SHA256SUMS.txt release/Play-Music-login.png release/Play-Music-downloads.png release/Play-Music-Screens.zip release/Device-validation.txt --target "$GITHUB_SHA" --title "Row Music $MUSIC_TAG" --notes-file release/notes.md --latest
           echo '### Latest APK' >> "$GITHUB_STEP_SUMMARY"
           echo 'https://github.com/lakhan455/play-music/releases/latest/download/Play-Music.apk' >> "$GITHUB_STEP_SUMMARY"

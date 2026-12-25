@@ -13,6 +13,7 @@ public class RangeReaderCheck {
  interface Action {void run()throws Exception;}
  static void fails(Action a,String text)throws Exception{try{a.run();throw new AssertionError("Expected "+text);}catch(IOException e){check(e.getMessage().contains(text));}}
  public static void main(String[] args)throws Exception {
+  check(JamendoPolicy.validId("123")&&!JamendoPolicy.validId("../123"));check(JamendoPolicy.allowed("https://prod-1.storage.jamendo.com/x"));check(!JamendoPolicy.allowed("http://storage.jamendo.com/x")&&!JamendoPolicy.allowed("https://storage.jamendo.com.evil.test/x")&&!JamendoPolicy.allowed("https://user@storage.jamendo.com/x"));
   byte[] data=new byte[5*1024*1024];new Random(1).nextBytes(data);List<Fake> calls=new ArrayList<>();String url="https://aac.saavncdn.com/fixture.mp4";
   RangeReader r=new RangeReader(url,u->{Fake f=new Fake(u,data,"");calls.add(f);return f;});r.open();check(r.received()==65536&&r.size()==data.length);byte[] b=new byte[1000];check(r.read(10,b,0,b.length)==1000);check(Arrays.equals(b,Arrays.copyOfRange(data,10,1010)));check(calls.size()==1);
   check(r.read(data.length-1000,b,0,1000)==1000);check(Arrays.equals(b,Arrays.copyOfRange(data,data.length-1000,data.length)));check(calls.size()==2&&r.received()<400000);check(r.read(data.length,b,0,1)==-1&&r.read(0,b,0,0)==0);
