@@ -14,6 +14,7 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.*;
 
 /** Self-contained player: trusted APK assets at an HTTPS origin, no JavaScript bridge. */
 public final class MainActivity extends Activity {
@@ -194,6 +195,7 @@ public final class MainActivity extends Activity {
         catch(Exception e){return reply(503,"{\"error\":\"YouTube search is unavailable. Try again shortly.\"}");}
     }
     private static final Map<String,String> streamCache=Collections.synchronizedMap(new LinkedHashMap<String,String>(64,.75f,true){@Override protected boolean removeEldestEntry(Map.Entry<String,String> e){return size()>64;}});
+    private static final ConcurrentMap<String,FutureTask<String>> streamLoads=new ConcurrentHashMap<>();
     private static String bestStream(JSONArray streams){return bestStream(streams,AudioSettings.target());}
     private static String bestStream(JSONArray streams,int target){String selected="";int best=Integer.MIN_VALUE;if(streams==null)return selected;for(int i=0;i<streams.length();i++){JSONObject entry=streams.optJSONObject(i);if(entry==null)continue;String url=entry.optString("url");if(!StreamPolicy.allowed(url))continue;int quality=0;try{quality=Integer.parseInt(entry.optString("quality").replaceAll("[^0-9]",""));}catch(Exception ignored){}int score=AudioSettings.score(quality,target);if(score>best){best=score;selected=url;}}return selected;}
     public static String resolveAudio(JSONObject track)throws Exception{return resolveAudio(track,false);}
@@ -203,7 +205,11 @@ public final class MainActivity extends Activity {
         long now=System.currentTimeMillis();
         if(!refresh){String saved=streamCache.get(id+"_"+AudioSettings.target());if(saved!=null){JSONObject c=new JSONObject(saved);if(StreamPolicy.fresh(c.optString("url"),c.optLong("expires"),now))return c.getString("url");streamCache.remove(id+"_"+AudioSettings.target());}
             String ready=track.optString("streamUrl");long expires=track.optLong("streamExpiresAt");JSONArray options=track.optJSONArray("streamOptions");boolean hasPreferred=false;if(StreamPolicy.fresh(ready,expires,now)&&options!=null){String preferred=bestStream(options);if(!preferred.isEmpty()){ready=preferred;hasPreferred=true;}}if((hasPreferred||AudioSettings.target()>=320)&&StreamPolicy.fresh(ready,expires,now)){streamCache.put(id+"_"+AudioSettings.target(),new JSONObject().put("url",ready).put("expires",expires).toString());return ready;}}
-        JSONObject response=getJson("https://play-music-catalog-lakhan455.onrender.com/api/songs/"+id);String selected=bestStream(response.getJSONArray("data").getJSONObject(0).optJSONArray("downloadUrl"));if(selected.isEmpty())throw new IOException("This song is currently unavailable. Try another song.");streamCache.put(id+"_"+AudioSettings.target(),new JSONObject().put("url",selected).put("expires",System.currentTimeMillis()+StreamPolicy.TTL).toString());return selected;
+        final int target=AudioSettings.target();final String cacheKey=id+"_"+target;
+        FutureTask<String> candidate=new FutureTask<>(()->{JSONObject response=getJson("https://play-music-catalog-lakhan455.onrender.com/api/songs/"+id);String selected=bestStream(response.getJSONArray("data").getJSONObject(0).optJSONArray("downloadUrl"),target);if(selected.isEmpty())throw new IOException("This song is currently unavailable. Try another song.");streamCache.put(cacheKey,new JSONObject().put("url",selected).put("expires",System.currentTimeMillis()+StreamPolicy.TTL).toString());return selected;});
+        FutureTask<String> task=streamLoads.putIfAbsent(cacheKey,candidate);boolean leader=task==null;if(leader){task=candidate;task.run();}
+        try{return task.get();}catch(ExecutionException e){Throwable cause=e.getCause();if(cause instanceof Exception)throw (Exception)cause;throw new IOException("Could not resolve audio",cause);}finally{if(leader)streamLoads.remove(cacheKey,task);}
+
     }
     private static WebResourceResponse stream(String id,boolean refresh)throws Exception{
         if(id==null||!id.matches("[\\w-]{1,50}"))return reply(400,"{\"error\":\"Invalid song ID.\"}");

@@ -16,6 +16,8 @@ public final class NativeTransport {
     private final Activity activity;private final WebView web;private final OfflineDownloads downloads;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final ExecutorService authIo=Executors.newSingleThreadExecutor();
+    private final ThreadPoolExecutor warmIo=new ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,new ArrayBlockingQueue<Runnable>(1),new ThreadPoolExecutor.DiscardOldestPolicy());
+    private final java.util.concurrent.atomic.AtomicInteger warmGeneration=new java.util.concurrent.atomic.AtomicInteger();
     private final Map<String,FileOutputStream> imports=new HashMap<>();
     private final Map<String,Long> lengths=new HashMap<>();
     private WebMessagePort port;private boolean closed;
@@ -34,7 +36,7 @@ public final class NativeTransport {
         if("cache.stats".equals(op)||"cache.clear".equals(op)){io.execute(()->{try{AudioCache cache=new AudioCache(new File(activity.getCacheDir(),"audio-cache"));if("cache.clear".equals(op)){JSONObject track=PlaybackService.state(activity).optJSONObject("track");cache.clear(track!=null&&"saavn".equals(track.optString("source"))?track.optString("id"):"");}long[] usage=cache.usage();reply(source,id,new JSONObject().put("bytes",usage[0]).put("count",usage[1]).put("limit",AudioCache.MAX_CACHE),null);}catch(Exception e){reply(source,id,null,"Could not update audio cache");}});return;}
         if(op.startsWith("auth.")){if("auth.logout".equals(op))PlaybackService.resetAccount(activity,"");authIo.execute(()->{try{JSONObject r="auth.restore".equals(op)?GoogleLogin.restore(activity):"auth.status".equals(op)?GoogleLogin.status(activity):"auth.start".equals(op)?GoogleLogin.start(activity):"auth.logout".equals(op)?GoogleLogin.logout(activity):null;if(r==null)throw new IOException("Unknown account action");reply(source,id,r,null);}catch(Exception e){reply(source,id,null,e.getMessage());}});return;}
         if("share".equals(op)){String text=data.optString("text");if(text.isEmpty()||text.length()>2048)throw new IOException("Invalid share text");android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND);send.setType("text/plain");send.putExtra(android.content.Intent.EXTRA_TEXT,text);activity.startActivity(android.content.Intent.createChooser(send,"Share song"));reply(source,id,new JSONObject().put("shared",true),null);return;}
-        if("warm".equals(op)){reply(source,id,new JSONObject().put("accepted",false),null);return;}
+        if("warm".equals(op)){JSONArray tracks=data.optJSONArray("tracks");final ArrayList<JSONObject> selected=new ArrayList<>();if(tracks!=null)for(int i=0;i<Math.min(2,tracks.length());i++){JSONObject t=PlaybackService.validTrack(tracks.getJSONObject(i));if("saavn".equals(t.optString("source")))selected.add(t);}final int ticket=warmGeneration.incrementAndGet();if(!selected.isEmpty())warmIo.execute(()->{for(JSONObject t:selected){if(closed||ticket!=warmGeneration.get())return;try{MainActivity.resolveAudio(t);}catch(Exception ignored){}}});reply(source,id,new JSONObject().put("accepted",true),null);return;}
         if("state".equals(op)){reply(source,id,PlaybackService.state(activity),null);return;}
         if("play".equals(op)){PlaybackService.validTrack(data.getJSONObject("track"));
             if(Build.VERSION.SDK_INT>=33&&activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!activity.getPreferences(0).getBoolean("notificationAsked",false)){activity.getPreferences(0).edit().putBoolean("notificationAsked",true).apply();activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},80);}
@@ -60,5 +62,5 @@ public final class NativeTransport {
         reply(source,request,result,null);
     }catch(Exception e){reply(source,request,null,e.getMessage()==null?"Could not copy local audio":e.getMessage());}}
     private void reply(WebMessagePort source,String id,JSONObject result,String error){activity.runOnUiThread(()->{if(closed)return;try{JSONObject response=new JSONObject().put("id",id);if(error==null)response.put("result",result==null?new JSONObject():result);else response.put("error",error);source.postMessage(new WebMessage(response.toString()));}catch(Exception ignored){}});}
-    public void close(){closed=true;if(port!=null)port.close();io.execute(()->{for(FileOutputStream out:imports.values())try{out.close();}catch(Exception ignored){}imports.clear();lengths.clear();});io.shutdown();authIo.shutdown();}
+    public void close(){closed=true;if(port!=null)port.close();io.execute(()->{for(FileOutputStream out:imports.values())try{out.close();}catch(Exception ignored){}imports.clear();lengths.clear();});io.shutdown();authIo.shutdown();warmIo.shutdownNow();warmGeneration.incrementAndGet();}
 }

@@ -21,6 +21,18 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         long until=System.currentTimeMillis()+15000;while(System.currentTimeMillis()<until){for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications()){Notification value=n.getNotification();if(value.actions!=null&&value.actions.length>=3&&value.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION)!=null)return n;}Thread.sleep(200);}throw new AssertionError("Media notification did not become visible: "+state());
     }
     private void wav(File f)throws Exception{try(DataOutputStream out=new DataOutputStream(new FileOutputStream(f))){int bytes=8000*2*75;out.writeBytes("RIFF");le(out,36+bytes);out.writeBytes("WAVEfmt ");le(out,16);out.writeShort(Short.reverseBytes((short)1));out.writeShort(Short.reverseBytes((short)1));le(out,8000);le(out,16000);out.writeShort(Short.reverseBytes((short)2));out.writeShort(Short.reverseBytes((short)16));out.writeBytes("data");le(out,bytes);byte[] block=new byte[8000];while(bytes>0){int n=Math.min(bytes,block.length);out.write(block,0,n);bytes-=n;}}}
+    private void rangePlayback(File fixture)throws Exception{
+        byte[] bytes=java.nio.file.Files.readAllBytes(fixture.toPath());
+        RangeReader reader=new RangeReader("https://aac.saavncdn.com/silent-fixture",u->new java.net.HttpURLConnection(u){
+            int first,last;
+            public int getResponseCode(){String[] r=getRequestProperty("Range").substring(6).split("-");first=Integer.parseInt(r[0]);last=(int)Math.min(Long.parseLong(r[1]),bytes.length-1);return 206;}
+            public String getHeaderField(String key){return "Content-Range".equals(key)?"bytes "+first+"-"+last+"/"+bytes.length:"ETag".equals(key)?"silent-fixture":null;}
+            public InputStream getInputStream(){return new ByteArrayInputStream(bytes,first,last-first+1);}
+            public void connect(){}public void disconnect(){}public boolean usingProxy(){return false;}
+        });
+        reader.open();android.media.MediaPlayer mp=new android.media.MediaPlayer();RangeAudioSource source=new RangeAudioSource(reader);
+        try{mp.setDataSource(source);mp.prepare();check(mp.getDuration()>74000,"Range source duration incorrect");mp.start();Thread.sleep(250);check(mp.isPlaying(),"Range source did not start");mp.seekTo(60000,android.media.MediaPlayer.SEEK_CLOSEST);Thread.sleep(500);check(mp.getCurrentPosition()>=59000,"Range source seek failed");check(reader.received()<bytes.length,"Range source fetched whole fixture");System.out.println("RANGE_MEDIA_SOURCE_OK: silent WAV start and seek");}finally{source.close();mp.release();}
+    }
     private void le(DataOutputStream out,int value)throws Exception{out.writeInt(Integer.reverseBytes(value));}
     private WebView web(View v){if(v instanceof WebView)return (WebView)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WebView found=web(g.getChildAt(i));if(found!=null)return found;}}return null;}
     private String js(WebView w,String script)throws Exception{CountDownLatch done=new CountDownLatch(1);String[] value={null};runOnMainSync(()->w.evaluateJavascript(script,result->{value[0]=result;done.countDown();}));if(!done.await(10,TimeUnit.SECONDS))throw new AssertionError("Player UI script timed out");return value[0];}
@@ -84,7 +96,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         AudioSettings.set("saver");check(MainActivity.resolveAudio(hinted).endsWith("fixture-96.mp4"),"Saver requested metadata or selected the wrong bitrate");
         AudioSettings.set("high");check(MainActivity.resolveAudio(hinted).endsWith("fixture-320.mp4"),"High requested metadata or lowered quality");
         if(!nativeOnly)check(GoogleLogin.status(activity).optBoolean("signedIn"),"Sign in with Google and complete singer onboarding before running device smoke tests.");else{WebView login=web(activity.findViewById(android.R.id.content));check(login!=null,"Missing login WebView");awaitUI(login,"document.querySelector('#welcomeScreen')?.open && !!document.querySelector('#loginTitle') && !!document.querySelector('#welcomeGoogle')");check("true".equals(js(login,"!document.querySelector('#welcomeScreen').querySelector('input[type=password]')")),"App must not collect Google passwords");awaitUI(login,"!document.querySelector('#welcomeGoogle').disabled || /unavailable|Could not/.test(document.querySelector('#welcomeStatus').textContent)");capture("login-native");}
-        File dir=new File(context.getFilesDir(),"music");dir.mkdirs();wav(new File(dir,"instrumentation-tone.audio"));
+        File dir=new File(context.getFilesDir(),"music");dir.mkdirs();wav(new File(dir,"instrumentation-tone.audio"));rangePlayback(new File(dir,"instrumentation-tone.audio"));
         JSONObject track=new JSONObject().put("source","local").put("id","instrumentation-tone").put("title","Background playback test").put("artist","Play Music device check").put("duration",75);
         JSONObject data=new JSONObject().put("track",track).put("list",new JSONArray().put(track)).put("queue",new JSONArray()).put("position",5000);
         runOnMainSync(()->PlaybackService.play(context,data));awaitPlaying();check("offline".equals(state().optString("audioPath"))&&state().optLong("startMs")>0&&state().optLong("readyMs")>0,"Native startup timing missing");Thread.sleep(1500);

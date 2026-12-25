@@ -1,9 +1,11 @@
-Play Music 1.30.0 (version code 31)
+Plus Music 1.31.0 (32)
 
-- Playlist explorer: 17 mood, language and style categories, plus personal Daily Mix, favourites, recent and offline mixes from available songs.
-- Play playlists or save their complete available song metadata to Library (up to 500 songs); download eligible songs separately for offline use.
-- Cleaner, flatter buttons and SVG search; bundled startup logo reveal with reduced-motion support and no interaction lock.
-- Fewer repeated library writes, async artwork, contained song rows and next-song metadata warming without whole-song prefetch.
-- Original signing identity and existing local downloads retained. Install as an update; do not uninstall.
+- App display name changed to Plus Music; package and saved libraries retained.
+- Bounded HTTPS range reads allow the native player to read required audio bytes and seek without waiting for whole-file buffering, with direct-stream fallback.
+- Warm upcoming stream metadata and coalesce simultaneous catalog lookups. Selected quality is retained.
+- Correct remote preparation timeout handling and ignore stale player callbacks.
+- Includes the existing playlist explorer, clean controls, startup animation and offline Downloads from 1.30.
 
-Deterministic metadata and silent audio fixtures verify UI, account handling, offline playback and native controls. These tests do not certify live provider speed or real Google OAuth.
+Validation uses generated silent audio and metadata fixtures. Live catalog/CDN latency, physical phone behavior and real Google OAuth are not certified by these tests. Network/provider speed still affects online playback.
+
+Play Console main store listing name must be changed separately to Plus Music. Existing package in.mehfil.music is unchanged.

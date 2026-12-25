@@ -13,7 +13,7 @@ export function cleanTrack(t){
 }
 export function uniqueTracks(tracks,max=1000){if(!Array.isArray(tracks)||tracks.length>max)throw Error('Too many songs in the backup.');const map=new Map();for(const t of tracks){const cleaned=cleanTrack(t);map.set(trackKey(cleaned),cleaned);}return [...map.values()];}
 export function remember(history,t){return [t,...history.filter(x=>trackKey(x)!==trackKey(t))].slice(0,50);}
-export function parseBackup(text){if(typeof text!=='string'||text.length>4*1024*1024)throw Error('Choose a Play Music backup smaller than 4 MB.');let data;try{data=JSON.parse(text);}catch{throw Error('This is not a valid JSON backup.');}if(data?.app!=='mehfil'||data.version!==1||!Array.isArray(data.playlists)||data.playlists.length>100)throw Error('Choose a supported Play Music backup.');
+export function parseBackup(text){if(typeof text!=='string'||text.length>4*1024*1024)throw Error('Choose a Plus Music backup smaller than 4 MB.');let data;try{data=JSON.parse(text);}catch{throw Error('This is not a valid JSON backup.');}if(data?.app!=='mehfil'||data.version!==1||!Array.isArray(data.playlists)||data.playlists.length>100)throw Error('Choose a supported Plus Music backup.');
  const playlists=data.playlists.map(p=>{if(!p||!bounded(p.id,100)||!p.id||!bounded(p.name,80)||!p.name.trim())throw Error('Invalid playlist in backup.');return {id:p.id,name:p.name.trim(),cover:cleanCover(p.cover),tracks:uniqueTracks(p.tracks)};});if(new Set(playlists.map(p=>p.id)).size!==playlists.length)throw Error('Repeated playlist IDs in backup.');
  return {favourites:uniqueTracks(data.favourites),queue:uniqueTracks(data.queue),history:uniqueTracks(data.history,50),playlists};
 }

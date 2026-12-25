@@ -1,6 +1,6 @@
 {
-  "name": "Play Music",
-  "short_name": "Play Music",
+  "name": "Plus Music",
+  "short_name": "Plus Music",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#15151e",
