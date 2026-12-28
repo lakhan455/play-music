@@ -57,6 +57,7 @@ jobs:
           python3 scripts/check-session-downloads-v127.py
           python3 scripts/check-advanced-v130.py
           python3 scripts/check-jamendo-v132.py
+          python3 scripts/check-search-v133.py
       - uses: actions/upload-artifact@v4
         with:
           name: Play-Music-UI-previews

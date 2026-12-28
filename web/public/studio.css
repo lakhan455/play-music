@@ -69,13 +69,17 @@ nav button.selected{border-color:transparent!important}
 .playlist-card-actions .playlist-play{flex:0 0 44px;background:#e7c8ac;color:#32251f}.playlist-card-actions .ui-icon{width:18px;height:18px}
 #playlistMore,#playlistRetry{margin-top:18px}.playlist-explorer [role=status]{font-size:12px;min-height:18px}
 #tracks .track{content-visibility:auto;contain-intrinsic-size:auto 74px}
-.launch-logo{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;text-align:center;pointer-events:none;background:#15151e;animation:launch-away .95s ease both}
-.launch-logo img{width:106px;height:106px;object-fit:contain;border-radius:26px;animation:logo-build .75s cubic-bezier(.2,.8,.2,1) both;filter:drop-shadow(0 0 20px #d4ac8544)}
-.launch-logo p{margin:20px 0 0;letter-spacing:5px;font-size:13px;color:#e7c8ac;animation:wordmark-in .7s ease both}
-@keyframes logo-build{0%{opacity:0;transform:scale(.65) rotate(-12deg);clip-path:inset(0 100% 0 0)}65%{opacity:1;clip-path:inset(0);transform:scale(1.04) rotate(0)}100%{transform:scale(1)}}
+.launch-logo{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;text-align:center;pointer-events:none;background:#15151e;animation:launch-away .55s ease both}
+.launch-mark{position:relative;display:block;width:106px;height:106px;margin:auto;filter:drop-shadow(0 0 18px #86e6c755)}
+.launch-mark img{width:106px;height:106px;visibility:hidden}
+.launch-mark::before,.launch-mark::after{content:"";position:absolute;inset:0;background:url('icon-192.png') center/contain no-repeat;border-radius:26px;animation:ribbon-join .42s cubic-bezier(.2,.8,.2,1) both}
+.launch-mark::before{clip-path:inset(0 0 50% 0);--join-x:-25px;--join-y:-15px;--join-r:-18deg}
+.launch-mark::after{clip-path:inset(50% 0 0 0);--join-x:25px;--join-y:15px;--join-r:18deg}
+@keyframes ribbon-join{from{opacity:0;transform:translate(var(--join-x),var(--join-y)) rotate(var(--join-r)) scale(.8)}70%{opacity:1}to{opacity:1;transform:translate(0,0) rotate(0) scale(1)}}
+.launch-logo p{margin:20px 0 0;letter-spacing:5px;font-size:13px;color:#e7c8ac;animation:wordmark-in .4s ease both}
 @keyframes wordmark-in{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:translateY(0)}}
-@keyframes launch-away{0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes launch-away{0%,72%{opacity:1}100%{opacity:0;visibility:hidden}}
 @media(max-width:700px){.playlist-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 13px}.playlist-explorer h2{font-size:21px}.playlist-card-actions button{padding:7px 8px}.playlist-categories{margin-bottom:4px}}
 @media(prefers-reduced-motion:reduce){.launch-logo{display:none}}
 
-.launch-logo.launch-ready{background:transparent}.launch-ready img{box-shadow:0 0 0 16px #15151e}.launch-ready p{background:#15151e;border-radius:10px;padding:6px}
+.launch-logo.launch-ready{background:transparent}.launch-ready .launch-mark{background:#15151e;border-radius:26px;box-shadow:0 0 0 16px #15151e}.launch-ready p{background:#15151e;border-radius:10px;padding:6px}

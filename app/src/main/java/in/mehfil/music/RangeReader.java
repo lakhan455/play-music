@@ -3,7 +3,8 @@ import java.io.*;import java.net.*;import java.util.*;import java.util.regex.*;
 /** Bounded random-access HTTPS reads. No credentials, TLS overrides or full-file startup copy. */
 public final class RangeReader implements Closeable {
  public interface Connections {HttpURLConnection open(URL url)throws IOException;}
- public static final int PREFIX=65536,BLOCK=262144;
+ // Keep startup and tail probes small on slow links; never fetch a full song before prepare.
+ public static final int PREFIX=16384,BLOCK=65536;
  private static final long MAX_SIZE=128L*1024*1024;
  private static final Pattern RANGE=Pattern.compile("bytes (\\d+)-(\\d+)/(\\d+)");
  private final Connections connections;private String url;private volatile boolean closed;
@@ -19,7 +20,7 @@ public final class RangeReader implements Closeable {
   if(position<0||offset<0||size<0||offset>buffer.length-size)throw new IndexOutOfBoundsException();
   if(closed)throw new IOException("AUDIO_STREAM_CLOSED");if(size==0)return 0;if(prefix==null)throw new IOException("AUDIO_STREAM_NOT_OPEN");if(position>=length)return -1;
   byte[] data;long start;
-  if(position<prefix.length){data=prefix;start=0;}else{start=(position/BLOCK)*BLOCK;data=blocks.get(start);if(data==null){data=fetch(start,(int)Math.min(BLOCK,length-start));blocks.put(start,data);}}
+  if(position<prefix.length){data=prefix;start=0;}else{start=Math.max(prefix.length,(position/BLOCK)*BLOCK);data=blocks.get(start);if(data==null){data=fetch(start,(int)Math.min(BLOCK-start%BLOCK,length-start));blocks.put(start,data);}}
   int index=(int)(position-start),count=Math.min(size,data.length-index);if(count<=0)throw new EOFException("AUDIO_RANGE_GAP");System.arraycopy(data,index,buffer,offset,count);return count;
  }
  private byte[] fetch(long start,int count)throws IOException{
