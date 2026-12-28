@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
         web.setBackgroundColor(Color.BLACK);
         web.setNetworkAvailable(connected());
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        root.addView(new LaunchLogoView(this),new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -93,7 +94,7 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        web.loadUrl(ORIGIN+"/");
+        web.loadUrl(ORIGIN+"/?native=1");
         handleAuth(getIntent());
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleAuth(intent);}

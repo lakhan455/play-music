@@ -23,6 +23,13 @@ try:
   assert page.locator('#tracks a').get_attribute('href')=='https://www.jamendo.com/track/123'
   page.locator('#tracks .row-play').click();page.wait_for_function("commands.some(c=>c.op==='play'&&c.data.track.source==='jamendo')")
   page.wait_for_selector('#playerDialog[open]');page.wait_for_selector('#jamendoCredit:not([hidden])');assert page.locator('#jamendoCredit').get_attribute('href')=='https://www.jamendo.com/track/123'
+  page.evaluate("window.player={...player,playing:false,loading:true,stage:'resolving',attemptMs:9500}")
+  page.wait_for_function("document.querySelector('#playbackFeedback').textContent.includes('server is responding slowly')")
+  page.evaluate("window.player={...player,stage:'opening'}")
+  page.wait_for_function("document.querySelector('#playbackFeedback').textContent.includes('audio source')")
+  page.evaluate("window.player={...player,stage:'preparing',audioPath:'direct-stream'}")
+  page.wait_for_function("document.querySelector('#playbackFeedback').textContent.includes('online audio')")
+  page.evaluate("window.player={...player,playing:true,loading:false,stage:'ready'}")
   assert page.locator('#quickDownload').is_disabled();assert 'Stream only' in page.locator('#quickDownload').inner_text();assert not any(c['op']=='download.start' for c in page.evaluate('commands'))
   page.locator('[data-close=playerDialog]').click()
   for width in [320,390,768,1440]:

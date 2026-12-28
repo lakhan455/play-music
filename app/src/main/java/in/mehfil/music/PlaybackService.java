@@ -116,6 +116,7 @@ public final class PlaybackService extends Service {
             String source=selected.optString("source");
             String remote="jamendo".equals(source)?MainActivity.resolveJamendoAudio(selected.getString("id")):"audius".equals(source)?MainActivity.resolveAudiusAudio(selected.getString("id")):MainActivity.resolveAudio(selected,refresh);
             if(token!=generation)return;resolveElapsedMs=SystemClock.elapsedRealtime()-attemptStarted;
+            main.post(()->{if(token==generation){stage="opening";updateSnapshot();}});
             long openStarted=SystemClock.elapsedRealtime();MediaDataSource supplied=null;
             if("saavn".equals(source)){RangeReader reader=null;try{reader=new RangeReader(remote);openingRange=reader;if(token!=generation){reader.close();if(openingRange==reader)openingRange=null;return;}reader.open();if(openingRange==reader)openingRange=null;if(token!=generation){reader.close();return;}supplied=new RangeAudioSource(reader);audioPath="range-stream";receivedBytes=reader.received();totalBytes=reader.size();}catch(Exception e){if(reader!=null)reader.close();if(openingRange==reader)openingRange=null;audioPath="direct-fallback";}}
             else audioPath="direct-stream";
