@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'backend/jiosaavn/**'
       - 'web/**'
       - 'release/**'
       - 'tests/**'
@@ -38,7 +39,7 @@ jobs:
           ./node_modules/.bin/tsc
           ./node_modules/.bin/tsc-alias
           node scripts/copy-jamendo.mjs
-          node --conditions=production --test tests/jamendo.test.mjs
+          node --conditions=production --test tests/*.test.mjs
           cd ../..
           python3 scripts/check-range-jvm.py
           python3 scripts/check-downloads-jvm.py
@@ -58,6 +59,7 @@ jobs:
           python3 scripts/check-advanced-v130.py
           python3 scripts/check-jamendo-v132.py
           python3 scripts/check-search-v133.py
+          python3 scripts/check-collections-v135.py
       - uses: actions/upload-artifact@v4
         with:
           name: Play-Music-UI-previews

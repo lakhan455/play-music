@@ -38,7 +38,6 @@ public final class MainActivity extends Activity {
         web.setBackgroundColor(Color.BLACK);
         web.setNetworkAvailable(connected());
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        root.addView(new LaunchLogoView(this),new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -94,7 +93,7 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        web.loadUrl(ORIGIN+"/?native=1");
+        web.loadUrl(ORIGIN+"/");
         handleAuth(getIntent());
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleAuth(intent);}
@@ -163,7 +162,7 @@ public final class MainActivity extends Activity {
             path="artist".equals(kind)?"/artists/"+id+"/songs?page="+page+"&sortBy="+sort+"&sortOrder="+("alphabetical".equals(sort)?"asc":"desc"):"/playlists?id="+id+"&page="+page+"&limit=30";
         }else return reply(400,"{\"error\":\"Invalid catalog request.\"}");
         try{return reply(200,getJson("https://play-music-catalog-lakhan455.onrender.com/api"+path,15000).toString());}
-        catch(Exception e){return reply(503,"{\"error\":\"This collection is taking too long. Tap Retry.\"}");}
+        catch(Exception e){int code=e instanceof java.net.SocketTimeoutException?504:e instanceof ProviderException&&((ProviderException)e).status==429?429:503;String message=code==504?"Collection server did not respond. Saved song lists are still available.":code==429?"The music source is busy. Try again shortly.":"Collection source is unavailable. Saved song lists are still available.";return reply(code,new JSONObject().put("error",message).toString());}
     }
     public static JSONObject offlineMetadata(String source,String id)throws Exception{
         if("audius".equals(source)){JSONObject t=audiusDownloadMetadata(id);t.put("url","https://discoveryprovider.audius.co/v1/tracks/"+id+"/download?app_name=PlayMusic");return t;}

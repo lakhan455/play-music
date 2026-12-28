@@ -42,21 +42,6 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         awaitUI(w,"!!document.body && document.body.dataset.uiSmoke!=="+JSONObject.quote(marker)+" && !!document.querySelector('[data-view=favourites]') && document.querySelector('[data-view=favourites]').onclick!==null");
     }
     private void shell(String command)throws Exception{try(android.os.ParcelFileDescriptor fd=getUiAutomation().executeShellCommand(command);InputStream in=new android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)){byte[] b=new byte[1024];while(in.read(b)!=-1){}}}
-    private void launchLogo(Context context)throws Exception{
-        String scale=android.provider.Settings.Global.getString(context.getContentResolver(),"animator_duration_scale");
-        try{
-            shell("settings put global animator_duration_scale 1");
-            long until=System.currentTimeMillis()+5000;while(!android.animation.ValueAnimator.areAnimatorsEnabled()&&System.currentTimeMillis()<until)Thread.sleep(50);
-            check(android.animation.ValueAnimator.areAnimatorsEnabled(),"Animation fixture could not enable motion");
-            LaunchLogoView[] logo=new LaunchLogoView[1];android.graphics.Bitmap[] frames=new android.graphics.Bitmap[2];
-            runOnMainSync(()->{logo[0]=new LaunchLogoView(context);android.widget.FrameLayout root=(android.widget.FrameLayout)((android.view.ViewGroup)activity.findViewById(android.R.id.content)).getChildAt(0);root.addView(logo[0],new android.widget.FrameLayout.LayoutParams(-1,-1));logo[0].layout(0,0,root.getWidth(),root.getHeight());frames[0]=android.graphics.Bitmap.createBitmap(root.getWidth(),root.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);logo[0].draw(new android.graphics.Canvas(frames[0]));});
-            Thread.sleep(180);
-            runOnMainSync(()->{frames[1]=android.graphics.Bitmap.createBitmap(logo[0].getWidth(),logo[0].getHeight(),android.graphics.Bitmap.Config.ARGB_8888);logo[0].draw(new android.graphics.Canvas(frames[1]));});
-            check(!frames[0].sameAs(frames[1]),"Native logo did not animate between drawn frames");
-            Thread.sleep(850);runOnMainSync(()->check(logo[0].getParent()==null,"Native logo did not dismiss"));
-            frames[0].recycle();frames[1].recycle();
-        }finally{shell("settings put global animator_duration_scale "+(scale==null?"1":scale));}
-    }
     private void offlineColdLaunch(Context context,Intent launch)throws Exception{
         try{
             shell("cmd connectivity airplane-mode enable");shell("svc wifi disable");shell("svc data disable");
@@ -110,8 +95,7 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         check(hinted.getJSONArray("streamOptions").length()==2,"Native queue lost or accepted unsafe stream variants");
         AudioSettings.set("saver");check(MainActivity.resolveAudio(hinted).endsWith("fixture-96.mp4"),"Saver requested metadata or selected the wrong bitrate");
         AudioSettings.set("high");check(MainActivity.resolveAudio(hinted).endsWith("fixture-320.mp4"),"High requested metadata or lowered quality");
-        if(!nativeOnly)check(GoogleLogin.status(activity).optBoolean("signedIn"),"Sign in with Google and complete singer onboarding before running device smoke tests.");else{WebView login=web(activity.findViewById(android.R.id.content));check(login!=null,"Missing login WebView");awaitUI(login,"document.querySelector('#welcomeScreen')?.open && !!document.querySelector('#loginTitle') && !!document.querySelector('#welcomeGoogle')");check("true".equals(js(login,"!document.querySelector('#welcomeScreen').querySelector('input[type=password]')")),"App must not collect Google passwords");awaitUI(login,"!document.querySelector('#welcomeGoogle').disabled || /unavailable|Could not/.test(document.querySelector('#welcomeStatus').textContent)");capture("login-native");}
-        launchLogo(context);
+        if(!nativeOnly)check(GoogleLogin.status(activity).optBoolean("signedIn"),"Sign in with Google and complete singer onboarding before running device smoke tests.");else{WebView login=web(activity.findViewById(android.R.id.content));check(login!=null,"Missing login WebView");awaitUI(login,"!document.querySelector('#launchLogo') && !document.querySelector('script[src=\"launch.js\"]')");awaitUI(login,"document.querySelector('#welcomeScreen')?.open && !!document.querySelector('#loginTitle') && !!document.querySelector('#welcomeGoogle')");check("true".equals(js(login,"!document.querySelector('#welcomeScreen').querySelector('input[type=password]')")),"App must not collect Google passwords");awaitUI(login,"!document.querySelector('#welcomeGoogle').disabled || /unavailable|Could not/.test(document.querySelector('#welcomeStatus').textContent)");capture("login-native");}
         File dir=new File(context.getFilesDir(),"music");dir.mkdirs();wav(new File(dir,"instrumentation-tone.audio"));rangePlayback(new File(dir,"instrumentation-tone.audio"));
         JSONObject track=new JSONObject().put("source","local").put("id","instrumentation-tone").put("title","Background playback test").put("artist","Play Music device check").put("duration",75);
         JSONObject data=new JSONObject().put("track",track).put("list",new JSONArray().put(track)).put("queue",new JSONArray()).put("position",5000);
@@ -183,6 +167,6 @@ public final class PlayMusicInstrumentation extends Instrumentation {
         check(deleteError.get()==null&&!savedAudio.exists()&&!context.getSharedPreferences("offline_downloads",0).contains(savedId),"Downloaded audio/metadata deletion failed: "+deleteError.get());
         check(!state().optBoolean("playing")&&!state().has("track"),"Deleted download still selected or playing");
         if(nativeOnly){runOnMainSync(()->PlaybackService.resetAccount(context,"test-account-B"));Thread.sleep(400);check(!state().has("track"),"Account switch retained previous playback metadata");}
-        result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: native logo drawn-frame animation and dismissal, generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers, native cache, saved-session reopen, airplane-mode cold Activity/WebView launch with expired saved session and downloaded playback, clean Downloads, offline playback while both network workers are blocked and deletion of playing downloaded audio. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: native logo drawn-frame animation and dismissal, generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
+        result.putString("stream",nativeOnly?"PLAY_MUSIC_SMOKE_OK: generated local audio, screen-off progress, Activity-close continuity, notification pause, persisted position, sleep timers, native cache, saved-session reopen, airplane-mode cold Activity/WebView launch with expired saved session and downloaded playback, clean Downloads, offline playback while both network workers are blocked and deletion of playing downloaded audio. Signed-out login captured; real Google OAuth and online songs are not tested.\n":"PLAY_MUSIC_SMOKE_OK: generated local audio, native media controls, screen-off progress, persisted resume, sleep timers, current Home/account/diagnostics DOM, playlist persistence and cached-file playback verified. This is not a live catalog test.\n");finish(Activity.RESULT_OK,result);
     }catch(Throwable e){StringWriter detail=new StringWriter();e.printStackTrace(new PrintWriter(detail));result.putString("stream","PLAY_MUSIC_SMOKE_FAILED: "+detail.toString()+"\n");finish(Activity.RESULT_CANCELED,result);}}
 }

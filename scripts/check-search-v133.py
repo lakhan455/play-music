@@ -39,7 +39,7 @@ try:
   assert q.input_value()=='नमस्ते ';assert len(requests)>before,(requests,page.locator('#sourceInfo').inner_text(),errors)
   assert not errors,errors
   # Launch still finishes if the entire application module fails to load.
-  launch=browser.new_page();launch.route('**/app.js',lambda r:r.abort());launch.route('https://**/*',lambda r:r.abort())
+  launch=browser.new_page();launch.route('**/launch.js',lambda r:(_ for _ in ()).throw(AssertionError('Removed launch script requested')));launch.route('**/app.js',lambda r:r.abort());launch.route('https://**/*',lambda r:r.abort())
   launch.goto('http://127.0.0.1:4173');launch.wait_for_function("!document.querySelector('#launchLogo')",timeout=1600)
   android=browser.new_page();android.route('**/app.js',lambda r:r.abort());android.goto('http://127.0.0.1:4173/?native=1');assert android.locator('#launchLogo').count()==0
   reduced=browser.new_page(reduced_motion='reduce');reduced.route('**/app.js',lambda r:r.abort());reduced.goto('http://127.0.0.1:4173');assert reduced.locator('#launchLogo').count()==0
